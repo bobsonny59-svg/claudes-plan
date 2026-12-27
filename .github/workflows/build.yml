@@ -1,0 +1,24 @@
+name: Build Overdrive
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    name: Windows
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: Win64
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: overdrive.menu
+          path: ${{ steps.build.outputs.build-output }}

@@ -1,0 +1,57 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "overdrive.menu",
+	"name": "Overdrive",
+	"version": "v1.0.0",
+	"developer": "Overdrive",
+	"description": "A mod menu with noclip, speedhack, hitboxes, a replay bot, startpos switching and more.",
+	"tags": ["cheat", "utility", "gameplay", "offline"],
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3"
+	},
+	"settings": {
+		"keys-title": { "type": "title", "name": "Hotkeys" },
+		"menu-key": {
+			"type": "keybind",
+			"name": "Open Menu",
+			"description": "Opens and closes the Overdrive menu.",
+			"default": ["Insert", "F8"],
+			"category": "universal"
+		},
+		"noclip-key": {
+			"type": "keybind",
+			"name": "Toggle Noclip",
+			"default": [],
+			"category": "gameplay"
+		},
+		"speed-key": {
+			"type": "keybind",
+			"name": "Toggle Speedhack",
+			"default": [],
+			"category": "universal"
+		},
+		"hitbox-key": {
+			"type": "keybind",
+			"name": "Toggle Hitboxes",
+			"default": [],
+			"category": "gameplay"
+		},
+		"startpos-prev-key": {
+			"type": "keybind",
+			"name": "Previous Start Position",
+			"description": "Only does something while the Startpos Switcher is on.",
+			"default": "Q",
+			"category": "gameplay"
+		},
+		"startpos-next-key": {
+			"type": "keybind",
+			"name": "Next Start Position",
+			"description": "Only does something while the Startpos Switcher is on.",
+			"default": "E",
+			"category": "gameplay"
+		}
+	}
+}

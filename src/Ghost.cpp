@@ -292,6 +292,7 @@ class $modify(GJBaseGameLayer) {
         for (auto name : {
             "GJBaseGameLayer::collisionCheckObjects", "GJBaseGameLayer::canBeActivatedByPlayer", "GJBaseGameLayer::playerTouchedRing",
             "GJBaseGameLayer::playerTouchedTrigger", "GJBaseGameLayer::gameEventTriggered", "GJBaseGameLayer::destroyObject",
+            "GJBaseGameLayer::checkCameraLimitAfterTeleport",
         }) {
             (void)self.setHookPriorityPre(name, Priority::First);
         }
@@ -358,6 +359,11 @@ class $modify(GJBaseGameLayer) {
 
     void destroyObject(GameObject* object) {
         if (!Ghost::current()) GJBaseGameLayer::destroyObject(object);
+    }
+
+    // Spider jumps recentre the camera when they move the player far enough
+    void checkCameraLimitAfterTeleport(PlayerObject* player, float yOffset) {
+        if (!Ghost::current()) GJBaseGameLayer::checkCameraLimitAfterTeleport(player, yOffset);
     }
 };
 

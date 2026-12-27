@@ -66,7 +66,7 @@ Result<> Replay::load(std::string const& rawName) {
     if (name.empty()) return Err("Enter a name first");
 
     GEODE_UNWRAP_INTO(auto root, file::readJson(folder() / (name + ".json")));
-    if (!root["inputs"].isArray()) return Err("That file isn't an Overdrive replay");
+    if (!root["inputs"].isArray()) return Err("That file isn't a Claude's Plan replay");
 
     std::vector<Input> inputs;
     for (auto& entry : root["inputs"]) {

@@ -1,6 +1,10 @@
 #include "Config.hpp"
 #include "Replay.hpp"
 
+#include <Geode/Geode.hpp>
+#include <algorithm>
+#include <array>
+
 using namespace geode::prelude;
 
 Config& Config::get() {

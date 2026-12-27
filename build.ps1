@@ -1,4 +1,4 @@
-# Builds Overdrive and leaves the finished mod at dist\overdrive.menu.geode
+# Builds Claude's Plan and leaves the finished mod at dist\claudes.plan.geode
 # Usage:  powershell -ExecutionPolicy Bypass -File build.ps1 [-Install] [-Clean]
 param([switch]$Install, [switch]$Clean)
 $ErrorActionPreference = 'Stop'
@@ -34,14 +34,14 @@ if (-not (Test-Path "$build/build.ninja")) {
 if ($LASTEXITCODE -ne 0) { throw "Building failed." }
 
 New-Item -ItemType Directory -Force "$root/dist" | Out-Null
-Copy-Item "$build/overdrive.menu.geode" "$root/dist/overdrive.menu.geode" -Force
-Write-Host "Built $root/dist/overdrive.menu.geode"
+Copy-Item "$build/claudes.plan.geode" "$root/dist/claudes.plan.geode" -Force
+Write-Host "Built $root/dist/claudes.plan.geode"
 
 if ($Install) {
     $steam = (Get-ItemProperty 'HKCU:\Software\Valve\Steam').SteamPath
     $libraries = Get-Content "$steam/steamapps/libraryfolders.vdf" | Select-String '"path"\s+"(.+)"' | ForEach-Object { $_.Matches[0].Groups[1].Value -replace '\\\\', '\' }
     $mods = $libraries | ForEach-Object { "$_\steamapps\common\Geometry Dash\geode\mods" } | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $mods) { throw "Couldn't find a Geometry Dash install with Geode." }
-    Copy-Item "$root/dist/overdrive.menu.geode" $mods -Force
+    Copy-Item "$root/dist/claudes.plan.geode" $mods -Force
     Write-Host "Installed to $mods. Restart Geometry Dash to load it."
 }

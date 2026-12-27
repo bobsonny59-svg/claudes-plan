@@ -3,10 +3,10 @@
 	"gd": {
 		"win": "2.2091"
 	},
-	"id": "overdrive.menu",
-	"name": "Overdrive",
-	"version": "v1.0.0",
-	"developer": "Overdrive",
+	"id": "claudes.plan",
+	"name": "Claude's Plan",
+	"version": "v1.1.0",
+	"developer": "Claudes Plan",
 	"description": "A mod menu with noclip, speedhack, hitboxes, a replay bot, startpos switching and more.",
 	"tags": ["cheat", "utility", "gameplay", "offline"],
 	"dependencies": {
@@ -17,7 +17,7 @@
 		"menu-key": {
 			"type": "keybind",
 			"name": "Open Menu",
-			"description": "Opens and closes the Overdrive menu.",
+			"description": "Opens and closes the menu.",
 			"default": ["Insert", "F8"],
 			"category": "universal"
 		},

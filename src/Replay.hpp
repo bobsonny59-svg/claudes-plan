@@ -1,6 +1,8 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <string>
+#include <vector>
 
 // Records your inputs in a level and plays them back.
 class Replay {

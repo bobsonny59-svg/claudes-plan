@@ -23,7 +23,7 @@ void Replay::clear() {
     m_mode = Mode::Off;
 }
 
-std::filesystem::path Replay::folder() {
+asp::fs::Path Replay::folder() {
     return Mod::get()->getSaveDir() / "replays";
 }
 
@@ -88,11 +88,11 @@ Result<> Replay::load(std::string const& rawName) {
 
 std::vector<std::string> Replay::list() {
     std::vector<std::string> names;
-    std::error_code ec;
-    for (auto const& entry : std::filesystem::directory_iterator(folder(), ec)) {
-        if (entry.path().extension() == ".json") {
-            auto const stem = entry.path().stem().u8string();
-            names.emplace_back(stem.begin(), stem.end());
+    // Fails when nothing has been saved yet, which just means the list is empty
+    if (auto files = file::readDirectory(folder())) {
+        for (auto const& path : files.unwrap()) {
+            auto const stem = path.stem();
+            if (stem && path.extension() == "json") names.emplace_back(*stem);
         }
     }
     std::ranges::sort(names);

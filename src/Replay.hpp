@@ -27,7 +27,7 @@ public:
     geode::Result<> save(std::string const& name) const;
     geode::Result<> load(std::string const& name);
     static std::vector<std::string> list();
-    static std::filesystem::path folder();
+    static asp::fs::Path folder();
     // Empty when the name can't be used as a file name
     static std::string cleanName(std::string_view name);
 

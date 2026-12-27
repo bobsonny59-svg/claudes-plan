@@ -2,7 +2,6 @@
 // switching, hotkeys, and the safe mode that keeps cheated attempts from being saved.
 
 #include "Config.hpp"
-#include "Ghost.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
 
@@ -146,6 +145,10 @@ class $modify(ODPlayLayer, PlayLayer) {
         if (object && object == m_anticheatSpike) {
             return PlayLayer::destroyPlayer(player, object);
         }
+        // Other mods simulate extra players too. Those are none of our business.
+        if (player != m_player1 && player != m_player2) {
+            return PlayLayer::destroyPlayer(player, object);
+        }
 
         this->taintIfCheating();
 
@@ -233,7 +236,9 @@ class $modify(GJBaseGameLayer) {
 
 class $modify(PlayerObject) {
     bool pushButton(PlayerButton button) {
-        if (Config::get().jumpHack && button == PlayerButton::Jump && PlayLayer::get() && !Ghost::current()) {
+        auto const layer = PlayLayer::get();
+        bool const real = layer && (this == layer->m_player1 || this == layer->m_player2);
+        if (Config::get().jumpHack && button == PlayerButton::Jump && real) {
             m_isOnGround = true;
         }
         return PlayerObject::pushButton(button);

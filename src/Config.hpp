@@ -48,7 +48,7 @@ struct Config {
     Feature startpos    { "startpos", "Startpos Switcher", "Switch start positions with Q and E while playing.", W::Level };
     Feature noMirror    { "no-mirror", "No Mirror Portals", "Mirror portals do nothing.", W::Level, true };
     Feature instMirror  { "instant-mirror", "Instant Mirror", "Mirror portals flip without the animation.", W::Level };
-    Feature layout      { "layout", "Layout Mode", "Hides decoration. Applies the next time you open a level.", W::Level, true };
+    Feature layout      { "layout", "Layout Mode", "Hides decoration and shows every block in plain white, even invisible ones.", W::Level, true };
     Feature noGlow      { "no-glow", "No Object Glow", "Removes the glow around blocks. Applies the next time you open a level.", W::Level };
     Feature noNewBest   { "no-new-best", "No New Best Popup", "Skips the \"New Best\" text. It still shows when you earn something.", W::Level };
     Feature fastFade    { "fast-fade", "Instant Transitions", "Removes the fade between menus.", W::Level };

@@ -181,7 +181,10 @@ void Buffer::beginStep(PlayLayer* layer) {
 
 void Buffer::delivered(bool down) {
     m_isDown = down;
-    if (m_checking) Ghost::checker().press(down);
+    if (m_checking) {
+        Ghost::checker().press(down);
+        m_checkInputs++;
+    }
 }
 
 // Compares a ghost that gets the same inputs with where the real player ended up
@@ -203,8 +206,9 @@ void Buffer::checkPredictions(PlayLayer* layer) {
             float const error = dead ? 30.f : ccpDistance(ghost.player()->getPosition(), real->getPosition());
             if (error >= CHECK_TOLERANCE) {
                 log::debug(
-                    "Prediction was off by {:.2f} after {} steps (ghost {}, at x {:.0f}, ship {} ball {} ufo {} wave {} robot {} spider {} swing {})",
-                    error, m_checkSteps, dead ? "died" : "alive", real->getPositionX(), real->m_isShip, real->m_isBall, real->m_isBird,
+                    "Prediction was off by {:.2f} after {} steps ({} presses; ghost {} at {:.0f},{:.0f}, player at {:.0f},{:.0f}, ship {} ball {} ufo {} wave {} robot {} spider {} swing {})",
+                    error, m_checkSteps, m_checkInputs, dead ? "died" : "alive", ghost.player()->getPositionX(), ghost.player()->getPositionY(),
+                    real->getPositionX(), real->getPositionY(), real->m_isShip, real->m_isBall, real->m_isBird,
                     real->m_isDart, real->m_isRobot, real->m_isSpider, real->m_isSwing
                 );
             }
@@ -223,6 +227,7 @@ void Buffer::checkPredictions(PlayLayer* layer) {
         }
         m_checking = ghost.copyFrom(layer, real);
         m_checkSteps = 0;
+        m_checkInputs = 0;
     }
 }
 

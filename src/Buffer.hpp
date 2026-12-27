@@ -65,6 +65,7 @@ private:
     bool m_checking = false;
     bool m_ready = false;
     int m_checkSteps = 0;
+    int m_checkInputs = 0;
     int m_nextCheck = 0;
     float m_trust = 1.f;
     int m_checks = 0;

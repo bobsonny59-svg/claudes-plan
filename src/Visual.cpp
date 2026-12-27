@@ -1,4 +1,4 @@
-// Hitboxes, effect removal, layout mode and icon cosmetics.
+// Hitboxes, effect removal and icon cosmetics.
 
 #include "Config.hpp"
 #include "Ghost.hpp"
@@ -57,13 +57,6 @@ class $modify(PlayLayer) {
 
     bool shouldRecordHitboxTrail() {
         return Config::get().hitboxTrail || PlayLayer::shouldRecordHitboxTrail();
-    }
-
-    void addObject(GameObject* object) {
-        if (Config::get().layout && object && object->m_objectType == GameObjectType::Decoration) {
-            object->m_isHide = true;
-        }
-        PlayLayer::addObject(object);
     }
 
     void resetLevel() {
@@ -195,7 +188,7 @@ class $modify(CCCircleWave) {
 class $modify(GameObject) {
     void addGlow(std::string frame) {
         // The level's objects are created while the level itself is still opening
-        if (Config::get().noGlow && !LevelEditorLayer::get()) return;
+        if ((Config::get().noGlow || Config::get().layout) && !LevelEditorLayer::get()) return;
         GameObject::addGlow(frame);
     }
 };

@@ -5,7 +5,7 @@
 	},
 	"id": "claudes.plan",
 	"name": "Claude's Plan",
-	"version": "v1.2.0",
+	"version": "v1.2.1",
 	"developer": "Claudes Plan",
 	"description": "A mod menu with a click buffer, trajectory, noclip, speedhack, hitboxes, a replay bot and more.",
 	"tags": ["cheat", "utility", "gameplay", "offline"],

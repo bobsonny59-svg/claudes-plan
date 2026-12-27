@@ -8,6 +8,7 @@
 
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/PlayerObject.hpp>
 
 using namespace geode::prelude;
 
@@ -85,7 +86,6 @@ class $modify(GJBaseGameLayer) {
 
         replay.onInput(m_gameState.m_currentProgress, button, down, isPlayer1);
         if (button == JUMP) {
-            if (isPlayer1) buffer.delivered(down);
             if (down) {
                 auto& session = Session::get();
                 session.clicks.push_back(Session::Clock::now());
@@ -93,6 +93,26 @@ class $modify(GJBaseGameLayer) {
             }
         }
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
+    }
+};
+
+// Other mods can hold a button back after us, so what counts is what the player really gets
+class $modify(PlayerObject) {
+    static bool isPlayer1(PlayerObject* player) {
+        auto const layer = PlayLayer::get();
+        return layer && layer->m_player1 == player;
+    }
+
+    bool pushButton(PlayerButton button) {
+        bool const result = PlayerObject::pushButton(button);
+        if (button == PlayerButton::Jump && isPlayer1(this)) Buffer::get().delivered(true);
+        return result;
+    }
+
+    bool releaseButton(PlayerButton button) {
+        bool const result = PlayerObject::releaseButton(button);
+        if (button == PlayerButton::Jump && isPlayer1(this)) Buffer::get().delivered(false);
+        return result;
     }
 };
 

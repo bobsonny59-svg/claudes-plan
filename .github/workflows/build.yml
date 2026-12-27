@@ -23,3 +23,17 @@ jobs:
         with:
           name: claudes.plan
           path: ${{ steps.build.outputs.build-output }}
+
+      - name: Collect generated headers
+        if: always()
+        shell: bash
+        run: |
+          find . -path ./.git -prune -o -type f \( -name '*.hpp' -o -name '*.h' -o -name '*.inl' -o -name '*.ipp' -o -name 'compile_commands.json' \) -print > list.txt
+          wc -l list.txt; tar czf headers.tgz -T list.txt; ls -la headers.tgz
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: headers
+          path: headers.tgz
+          retention-days: 3

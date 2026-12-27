@@ -63,6 +63,7 @@ private:
 
     // The self-check: a ghost runs along with the real player and is compared to it
     bool m_checking = false;
+    bool m_ready = false;
     int m_checkSteps = 0;
     int m_nextCheck = 0;
     float m_trust = 1.f;

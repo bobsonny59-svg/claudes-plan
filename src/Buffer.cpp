@@ -217,6 +217,10 @@ void Buffer::checkPredictions(PlayLayer* layer) {
         if (!m_checking) m_nextCheck = m_tick + 12;
     }
     if (!m_checking && possible && m_tick >= m_nextCheck) {
+        if (!m_ready) {
+            // Making a hidden player takes a moment, so do it now and not on your first click
+            m_ready = Ghost::base().copyFrom(layer, real) && Ghost::probe().copyFrom(layer, real);
+        }
         m_checking = ghost.copyFrom(layer, real);
         m_checkSteps = 0;
     }

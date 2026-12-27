@@ -1,0 +1,31 @@
+name: Menu preview
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["src/Ui.*", "src/Config.*", "src/Replay.hpp", "tools/preview/**", ".github/workflows/preview.yml"]
+
+jobs:
+  preview:
+    name: Menu preview
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The runner's Clang is older than its Microsoft headers ask for, which is fine for this small tool
+      - name: Render the menu
+        shell: bash
+        run: |
+          git clone -q --depth 1 -b v1.92.4 https://github.com/ocornut/imgui.git imgui
+          curl -sSLO https://raw.githubusercontent.com/nothings/stb/master/stb_image_write.h
+          clang++ -std=c++23 -O2 -D_CRT_SECURE_NO_WARNINGS -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH \
+            -Itools/preview/stubs -Isrc -Iimgui -I. \
+            tools/preview/preview.cpp src/Ui.cpp src/Config.cpp imgui/imgui*.cpp imgui/misc/cpp/imgui_stdlib.cpp -o preview.exe
+          mkdir -p shots && ./preview.exe shots
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: menu-preview
+          path: shots

@@ -3,6 +3,7 @@ name: Build Claude's Plan
 on:
   workflow_dispatch:
   push:
+    paths-ignore: ["tools/**", ".github/workflows/preview.yml"]
 
 jobs:
   build:
@@ -22,25 +23,3 @@ jobs:
         with:
           name: claudes.plan
           path: ${{ steps.build.outputs.build-output }}
-
-  preview:
-    name: Menu preview
-    runs-on: windows-latest
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Render the menu
-        shell: bash
-        run: |
-          git clone -q --depth 1 -b v1.92.4 https://github.com/ocornut/imgui.git imgui
-          curl -sSLO https://raw.githubusercontent.com/nothings/stb/master/stb_image_write.h
-          clang++ -std=c++23 -O2 -D_CRT_SECURE_NO_WARNINGS -Itools/preview/stubs -Isrc -Iimgui -I. \
-            tools/preview/preview.cpp src/Ui.cpp src/Config.cpp imgui/imgui*.cpp imgui/misc/cpp/imgui_stdlib.cpp -o preview.exe
-          mkdir -p shots && ./preview.exe shots
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: menu-preview
-          path: shots

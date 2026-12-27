@@ -1,25 +1,14 @@
 // The text labels shown while playing.
 
+#include "Buffer.hpp"
 #include "Config.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
 
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <ctime>
 
 using namespace geode::prelude;
-
-class $modify(GJBaseGameLayer) {
-    void handleButton(bool down, int button, bool isPlayer1) {
-        GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (down && button == static_cast<int>(PlayerButton::Jump) && PlayLayer::get()) {
-            auto& session = Session::get();
-            session.clicks.push_back(Session::Clock::now());
-            session.totalClicks++;
-        }
-    }
-};
 
 class $modify(PlayLayer) {
     struct Fields {
@@ -60,6 +49,7 @@ class $modify(PlayLayer) {
             }
             lines.emplace_back(fmt::format("{} CPS ({} total)", session.clicks.size(), session.totalClicks), white);
         }
+        if (cfg.hudPercent && !m_isPlatformer) lines.emplace_back(fmt::format("{:.2f}%", this->getCurrentPercent()), white);
         if (cfg.hudAttempt) lines.emplace_back(fmt::format("Attempt {}", m_attempts), white);
         if (cfg.hudNoclip && cfg.noclip) {
             lines.emplace_back(
@@ -67,7 +57,9 @@ class $modify(PlayLayer) {
                 session.hitLastTick ? ccColor3B { 255, 80, 80 } : white
             );
         }
+        if (cfg.hudBuffer && cfg.buffer) lines.emplace_back(fmt::format("Buffer {:.0f} ({} moved)", cfg.bufferSize, Buffer::get().moved()), white);
         if (cfg.hudBest && !m_isPlatformer) lines.emplace_back(fmt::format("Best {:.2f}%", session.best), white);
+        if (cfg.hudDeath && session.lastDeath >= 0.f) lines.emplace_back(fmt::format("Died at {:.2f}%", session.lastDeath), white);
         if (cfg.hudTime) {
             auto const s = std::chrono::duration_cast<std::chrono::seconds>(now - session.opened).count();
             lines.emplace_back(fmt::format("Session {:02}:{:02}:{:02}", s / 3600, s / 60 % 60, s % 60), white);
@@ -78,6 +70,15 @@ class $modify(PlayLayer) {
             localtime_s(&local, &t);
             lines.emplace_back(fmt::format("{:02}:{:02}", local.tm_hour, local.tm_min), white);
         }
+        if (cfg.hudLevel && m_level) {
+            int const id = m_level->m_levelID.value();
+            lines.emplace_back(id > 0 ? fmt::format("{} ({})", m_level->m_levelName, id) : std::string(m_level->m_levelName), white);
+        }
+        if (cfg.hudPosition && m_player1) {
+            lines.emplace_back(fmt::format("X {:.2f}  Y {:.2f}  Speed {:.2f}", m_player1->getPositionX(), m_player1->getPositionY(), m_player1->m_yVelocity), white);
+        }
+        if (cfg.hudFrame) lines.emplace_back(fmt::format("Step {}", m_gameState.m_currentProgress), white);
+        if (cfg.hudText && !cfg.hudMessage.empty()) lines.emplace_back(cfg.hudMessage, white);
         return lines;
     }
 

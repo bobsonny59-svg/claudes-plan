@@ -1,7 +1,6 @@
 #include "Replay.hpp"
 #include "Config.hpp"
 
-#include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -131,31 +130,7 @@ void Replay::onStep(GJBaseGameLayer* layer, unsigned int frame) {
     m_injecting = false;
 }
 
-class $modify(GJBaseGameLayer) {
-    void processCommands(float dt, bool isHalfTick, bool isLastTick) {
-        if (PlayLayer::get() == static_cast<CCNode*>(this)) {
-            Replay::get().onStep(this, m_gameState.m_currentProgress);
-        }
-        GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
-    }
-
-    void handleButton(bool down, int button, bool isPlayer1) {
-        auto& replay = Replay::get();
-        if (PlayLayer::get() == static_cast<CCNode*>(this)) {
-            // While a replay is running, only the replay gets to press buttons
-            if (replay.isPlaying() && !replay.isInjecting()) return;
-            replay.onInput(m_gameState.m_currentProgress, button, down, isPlayer1);
-        }
-        GJBaseGameLayer::handleButton(down, button, isPlayer1);
-    }
-};
-
 class $modify(PlayLayer) {
-    void resetLevel() {
-        PlayLayer::resetLevel();
-        Replay::get().onReset(m_gameState.m_currentProgress);
-    }
-
     void levelComplete() {
         PlayLayer::levelComplete();
         auto& replay = Replay::get();

@@ -1,10 +1,14 @@
 // Hitboxes, effect removal, layout mode and icon cosmetics.
 
 #include "Config.hpp"
+#include "Ghost.hpp"
 
+#include <Geode/modify/CCCircleWave.hpp>
 #include <Geode/modify/CCMotionStreak.hpp>
 #include <Geode/modify/CCParticleSystemQuad.hpp>
+#include <Geode/modify/CCTransitionScene.hpp>
 #include <Geode/modify/GameManager.hpp>
+#include <Geode/modify/GameObject.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/HardStreak.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -34,6 +38,8 @@ class $modify(PlayLayer) {
         float hue = 0.f;
         bool painted = false;
         bool drewHitboxes = false;
+        bool hidAttempt = false;
+        bool hidPauseButton = false;
     };
 
     bool wantsHitboxes() {
@@ -60,6 +66,17 @@ class $modify(PlayLayer) {
         PlayLayer::addObject(object);
     }
 
+    void resetLevel() {
+        PlayLayer::resetLevel();
+        if (Config::get().alwaysTrail && m_player1) m_player1->activateStreak();
+    }
+
+    void showNewBest(bool newReward, int orbs, int diamonds, bool demonKey, bool noRetry, bool noTitle) {
+        bool const earned = newReward || demonKey || orbs > 0 || diamonds > 0;
+        if (Config::get().noNewBest && !earned) return;
+        PlayLayer::showNewBest(newReward, orbs, diamonds, demonKey, noRetry, noTitle);
+    }
+
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
         auto& cfg = Config::get();
@@ -75,6 +92,15 @@ class $modify(PlayLayer) {
                 m_debugDrawNode->clear();
                 m_debugDrawNode->setVisible(false);
             }
+        }
+
+        if (cfg.noAttempt.on != m_fields->hidAttempt && m_attemptLabel) {
+            m_fields->hidAttempt = cfg.noAttempt.on;
+            m_attemptLabel->setVisible(!cfg.noAttempt);
+        }
+        if (cfg.noPauseBtn.on != m_fields->hidPauseButton && m_uiLayer && m_uiLayer->m_pauseBtn) {
+            m_fields->hidPauseButton = cfg.noPauseBtn.on;
+            m_uiLayer->m_pauseBtn->setVisible(!cfg.noPauseBtn);
         }
 
         if (cfg.rainbow) {
@@ -105,6 +131,11 @@ class $modify(GJBaseGameLayer) {
 };
 
 class $modify(PlayerObject) {
+    void fadeOutStreak2(float duration) {
+        if (Config::get().alwaysTrail && PlayLayer::get() && !Ghost::current()) return;
+        PlayerObject::fadeOutStreak2(duration);
+    }
+
     void playDeathEffect() {
         if (Config::get().noDeathFx) return;
         PlayerObject::playDeathEffect();
@@ -122,7 +153,11 @@ class $modify(HardStreak) {
             m_isSolid = true;
             m_pulseSize = 1.f;
         }
+        // Put back afterwards, or the size would keep multiplying
+        float const pulse = m_pulseSize;
+        if (Config::get().waveSize) m_pulseSize = pulse * Config::get().waveScale;
         HardStreak::updateStroke(dt);
+        m_pulseSize = pulse;
     }
 };
 
@@ -147,5 +182,26 @@ class $modify(GameManager) {
 
     bool isColorUnlocked(int id, UnlockType type) {
         return Config::get().unlockIcons || GameManager::isColorUnlocked(id, type);
+    }
+};
+
+class $modify(CCCircleWave) {
+    void draw() {
+        if (Config::get().noCircles && PlayLayer::get()) return;
+        CCCircleWave::draw();
+    }
+};
+
+class $modify(GameObject) {
+    void addGlow(std::string frame) {
+        // The level's objects are created while the level itself is still opening
+        if (Config::get().noGlow && !LevelEditorLayer::get()) return;
+        GameObject::addGlow(frame);
+    }
+};
+
+class $modify(CCTransitionScene) {
+    bool initWithDuration(float duration, CCScene* scene) {
+        return CCTransitionScene::initWithDuration(Config::get().fastFade ? 0.f : duration, scene);
     }
 };

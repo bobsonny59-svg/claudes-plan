@@ -1,5 +1,6 @@
 // Opens and closes the menu, and connects it to the game.
 
+#include "Buffer.hpp"
 #include "Config.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
@@ -44,6 +45,8 @@ namespace {
             .inLevel = layer != nullptr,
             .paused = layer && layer->m_isPaused,
             .notSaving = layer && Session::get().tainted,
+            .bufferStatus = Buffer::get().status(),
+            .otherBuffer = Loader::get()->isModLoaded("afterflow.prsevend") ? "Afterflow" : "",
             .close = [] { queueInMainThread([] { setMenuVisible(false); }); },
             .openHotkeys = [] {
                 queueInMainThread([] {

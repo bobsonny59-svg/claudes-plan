@@ -5,9 +5,9 @@
 	},
 	"id": "claudes.plan",
 	"name": "Claude's Plan",
-	"version": "v1.1.0",
+	"version": "v1.2.0",
 	"developer": "Claudes Plan",
-	"description": "A mod menu with noclip, speedhack, hitboxes, a replay bot, startpos switching and more.",
+	"description": "A mod menu with a click buffer, trajectory, noclip, speedhack, hitboxes, a replay bot and more.",
 	"tags": ["cheat", "utility", "gameplay", "offline"],
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
@@ -36,6 +36,56 @@
 		"hitbox-key": {
 			"type": "keybind",
 			"name": "Toggle Hitboxes",
+			"default": [],
+			"category": "gameplay"
+		},
+		"buffer-key": {
+			"type": "keybind",
+			"name": "Toggle Click Buffer",
+			"default": [],
+			"category": "gameplay"
+		},
+		"buffer-size-key": {
+			"type": "keybind",
+			"name": "Next Buffer Size",
+			"description": "Only does something while the Click Buffer is on.",
+			"default": "F7",
+			"category": "gameplay"
+		},
+		"trajectory-key": {
+			"type": "keybind",
+			"name": "Toggle Trajectory",
+			"default": [],
+			"category": "gameplay"
+		},
+		"auto-click-key": {
+			"type": "keybind",
+			"name": "Toggle Auto Clicker",
+			"default": [],
+			"category": "gameplay"
+		},
+		"frame-step-key": {
+			"type": "keybind",
+			"name": "Toggle Frame Stepper",
+			"default": [],
+			"category": "gameplay"
+		},
+		"step-key": {
+			"type": "keybind",
+			"name": "Step Forward",
+			"description": "Only does something while the Frame Stepper is on.",
+			"default": "C",
+			"category": "gameplay"
+		},
+		"restart-key": {
+			"type": "keybind",
+			"name": "Restart Level",
+			"default": [],
+			"category": "gameplay"
+		},
+		"practice-key": {
+			"type": "keybind",
+			"name": "Toggle Practice Mode",
 			"default": [],
 			"category": "gameplay"
 		},

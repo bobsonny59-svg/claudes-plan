@@ -83,12 +83,15 @@ namespace {
 
 int main(int argc, char** argv) {
     std::string const folder = argc > 1 ? argv[1] : ".";
-    struct Shot { char const* name; ui::Page page; int w, h; bool options; };
+    struct Shot { char const* name; ui::Page page; int w, h; bool options; bool dark = false; char const* search = ""; };
+    using P = ui::Page;
     std::vector<Shot> const shots {
-        { "1-player", ui::Page::Player, 1920, 1080, true }, { "2-speed", ui::Page::Speed, 1920, 1080, true },
-        { "3-level", ui::Page::Level, 1920, 1080, false }, { "4-visual", ui::Page::Visual, 1920, 1080, false },
-        { "5-icons", ui::Page::Icons, 1920, 1080, true }, { "6-hud", ui::Page::Hud, 1920, 1080, false },
-        { "7-replay", ui::Page::Replay, 1920, 1080, false }, { "8-player-small-window", ui::Page::Player, 1280, 720, true },
+        { "01-player", P::Player, 1920, 1080, true }, { "02-buffer", P::Buffer, 1920, 1080, true },
+        { "03-speed", P::Speed, 1920, 1080, true }, { "04-level", P::Level, 1920, 1080, false },
+        { "05-visual", P::Visual, 1920, 1080, true }, { "06-icons", P::Icons, 1920, 1080, true },
+        { "07-hud", P::Hud, 1920, 1080, false }, { "08-replay", P::Replay, 1920, 1080, false },
+        { "09-settings-dark", P::Settings, 1920, 1080, false, true }, { "10-buffer-dark", P::Buffer, 1920, 1080, true, true },
+        { "11-search", P::Player, 1920, 1080, false, false, "wave" }, { "12-player-small-window", P::Player, 1280, 720, true },
     };
     bool fixed = true;
 
@@ -99,14 +102,16 @@ int main(int argc, char** argv) {
         io.DisplaySize = { float(shot.w), float(shot.h) };
         io.DeltaTime = 1 / 60.f;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
+        Config::get().darkMenu.on = shot.dark;
         ui::setup(float(shot.h));
         ui::setPage(shot.page);
+        ui::setSearch(shot.search);
         ui::refresh();
 
         auto& cfg = Config::get();
-        cfg.noclip.on = cfg.respawn.on = cfg.rainbow.on = cfg.speedhack.on = shot.options;
+        for (auto f : { &cfg.noclip, &cfg.respawn, &cfg.rainbow, &cfg.speedhack, &cfg.buffer, &cfg.trajectory, &cfg.autoClick }) f->on = shot.options;
         cfg.speed = 0.75f;
-        ui::Host const host { .inLevel = true, .notSaving = shot.options };
+        ui::Host const host { .inLevel = true, .notSaving = shot.options, .bufferStatus = "Moved 14 of 96 clicks since you opened this level." };
 
         auto const frame = [&] {
             ImGui::NewFrame();
@@ -136,7 +141,7 @@ int main(int argc, char** argv) {
 
         Canvas canvas(shot.w, shot.h);
         render(canvas, ImGui::GetDrawData());
-        int const cw = std::min(shot.w, int(940 * s)), ch = std::min(shot.h, int(660 * s));
+        int const cw = std::min(shot.w, int(940 * s)), ch = std::min(shot.h, int(700 * s));
         int const ox = (shot.w - cw) / 2, oy = (shot.h - ch) / 2;
         std::vector<unsigned char> png(size_t(cw) * ch * 3);
         for (int y = 0; y < ch; y++) for (int x = 0; x < cw * 3; x++) {

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <imgui.h>
@@ -16,28 +17,45 @@ namespace {
         return IM_COL32((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, alpha);
     }
 
-    constexpr ImU32 PAPER     = hex(0xFAF9F5);
-    constexpr ImU32 SIDEBAR   = hex(0xF0EEE6);
-    constexpr ImU32 CARD      = hex(0xFFFFFF);
-    constexpr ImU32 LINE      = hex(0xE8E5DB);
-    constexpr ImU32 SELECTED  = hex(0xE1DDCF);
-    constexpr ImU32 HOVER     = hex(0xE9E6DB);
-    constexpr ImU32 TRACK     = hex(0xCBC7BA);
-    constexpr ImU32 INK       = hex(0x1F1E1D);
-    constexpr ImU32 MUTED     = hex(0x6E6D66);
-    constexpr ImU32 CLAY      = hex(0xD97757);
-    constexpr ImU32 CLAY_DEEP = hex(0xB9552F);
-    constexpr ImU32 CLAY_SOFT = hex(0xF8E7DF);
+    struct Theme {
+        ImU32 paper, sidebar, card, line, border, selected, hover;
+        ImU32 track, trackHover, knob, scroll;
+        ImU32 ink, muted, faint;
+        ImU32 accent, accentSoft, accentText;
+        ImU32 primary, primaryHover, primaryActive, onPrimary;
+        ImU32 textSelection;
+    };
+
+    constexpr Theme LIGHT {
+        hex(0xFAF9F5), hex(0xF0EEE6), hex(0xFFFFFF), hex(0xE8E5DB), hex(0xD9D5C8), hex(0xE1DDCF), hex(0xE9E6DB),
+        hex(0xCBC7BA), hex(0xB9B4A5), hex(0xFFFFFF), hex(0xD5D1C3),
+        hex(0x1F1E1D), hex(0x6E6D66), hex(0xA9A69A),
+        hex(0xD97757), hex(0xF8E7DF), hex(0xB9552F),
+        hex(0xB9552F), hex(0xA34926), hex(0x8F3F20), hex(0xFFFFFF),
+        hex(0xF2C9B8),
+    };
+    constexpr Theme DARK {
+        hex(0x262624), hex(0x1F1E1D), hex(0x30302E), hex(0x403F3B), hex(0x504E49), hex(0x3F3E3A), hex(0x363532),
+        hex(0x5C5A54), hex(0x6D6B64), hex(0xFAF9F5), hex(0x504E49),
+        hex(0xFAF9F5), hex(0xB4B2A9), hex(0x7C7A72),
+        hex(0xD97757), hex(0x4B3026), hex(0xF0B09A),
+        hex(0xB9552F), hex(0xC8623B), hex(0xA34926), hex(0xFFFFFF),
+        hex(0x6B4131),
+    };
+    Theme theme = LIGHT;
+    bool s_dark = false;
 
     struct PageInfo { char const* name; char const* about; };
     constexpr std::array<PageInfo, static_cast<size_t>(ui::Page::Count)> PAGES {{
-        { "Player", "Dying, jumping and respawning." },
+        { "Player", "Dying, jumping, clicking and respawning." },
+        { "Buffer", "Saves clicks that come a little too early." },
         { "Speed", "How fast the game runs." },
-        { "Level", "Start positions, mirrors and decoration." },
-        { "Visual", "Hitboxes, and effects you can turn off." },
+        { "Level", "Start positions, decoration and popups." },
+        { "Visual", "Trajectory, hitboxes, and effects you can turn off." },
         { "Icons", "Icons and colours." },
         { "HUD", "Text shown on screen while you play." },
         { "Replay", "Record a run and play it back." },
+        { "Settings", "This menu, and its hotkeys." },
     }};
 
     float s_scale = 1.f;
@@ -46,9 +64,36 @@ namespace {
     ImFont* s_serif = nullptr;
     ui::Page s_page = ui::Page::Player;
     bool s_firstRow = true;
+    std::string s_search;
     std::string s_replayName;
     std::string s_replayStatus;
     std::vector<std::string> s_replayFiles;
+
+    // Loads the light or dark colours, whichever is chosen in the menu
+    void applyTheme() {
+        s_dark = Config::get().darkMenu.on;
+        theme = s_dark ? DARK : LIGHT;
+        auto& style = ImGui::GetStyle();
+        auto const set = [&style](ImGuiCol slot, ImU32 color) {
+            style.Colors[slot] = ImGui::ColorConvertU32ToFloat4(color);
+        };
+        set(ImGuiCol_Text, theme.ink);
+        set(ImGuiCol_TextDisabled, theme.faint);
+        set(ImGuiCol_WindowBg, theme.paper);
+        set(ImGuiCol_ChildBg, hex(0, 0));
+        set(ImGuiCol_Border, theme.border);
+        set(ImGuiCol_FrameBg, theme.card);
+        set(ImGuiCol_FrameBgHovered, theme.card);
+        set(ImGuiCol_FrameBgActive, theme.card);
+        set(ImGuiCol_Header, theme.selected);
+        set(ImGuiCol_HeaderHovered, theme.hover);
+        set(ImGuiCol_HeaderActive, theme.selected);
+        set(ImGuiCol_ScrollbarBg, hex(0, 0));
+        set(ImGuiCol_ScrollbarGrab, theme.scroll);
+        set(ImGuiCol_ScrollbarGrabHovered, theme.track);
+        set(ImGuiCol_ScrollbarGrabActive, theme.trackHover);
+        set(ImGuiCol_TextSelectedBg, theme.textSelection);
+    }
 
     float px(float value) { return std::round(value * s_scale); }
 
@@ -82,8 +127,8 @@ namespace {
     // Cards: white rounded boxes that hold rows separated by thin lines
 
     void beginCard(char const* id) {
-        ImGui::PushStyleColor(ImGuiCol_ChildBg, CARD);
-        ImGui::PushStyleColor(ImGuiCol_Border, LINE);
+        ImGui::PushStyleColor(ImGuiCol_ChildBg, theme.card);
+        ImGui::PushStyleColor(ImGuiCol_Border, theme.line);
         ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, px(12));
         ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 1.f);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(px(18), px(5)));
@@ -107,7 +152,7 @@ namespace {
         if (!s_firstRow) {
             auto const p = ImGui::GetCursorScreenPos();
             float const right = p.x + ImGui::GetContentRegionAvail().x;
-            ImGui::GetWindowDrawList()->AddLine({ p.x + indent, p.y }, { right, p.y }, LINE);
+            ImGui::GetWindowDrawList()->AddLine({ p.x + indent, p.y }, { right, p.y }, theme.line);
         }
         s_firstRow = false;
     }
@@ -138,8 +183,8 @@ namespace {
         *slide = std::clamp(*slide + (f.on ? step : -step), 0.f, 1.f);
 
         float const x = p.x + indent;
-        drawText(s_strong, 16, { x, p.y + pad }, INK, f.name);
-        drawText(s_body, 14, { x, p.y + pad + nameHeight + px(2) }, MUTED, f.desc, wrap);
+        drawText(s_strong, 16, { x, p.y + pad }, theme.ink, f.name);
+        drawText(s_body, 14, { x, p.y + pad + nameHeight + px(2) }, theme.muted, f.desc, wrap);
 
         auto* draw = ImGui::GetWindowDrawList();
         if (f.cheat) {
@@ -147,21 +192,21 @@ namespace {
             auto const tag = textSize(s_strong, 12, "cheat");
             ImVec2 const a { x + nameWidth + px(9), p.y + pad + (nameHeight - tag.y) / 2.f - px(1) };
             ImVec2 const b { a.x + tag.x + px(14), a.y + tag.y + px(3) };
-            draw->AddRectFilled(a, b, CLAY_SOFT, px(9));
-            drawText(s_strong, 12, { a.x + px(7), a.y + px(1) }, CLAY_DEEP, "cheat");
+            draw->AddRectFilled(a, b, theme.accentSoft, px(9));
+            drawText(s_strong, 12, { a.x + px(7), a.y + px(1) }, theme.accentText, "cheat");
         }
 
         ImVec2 const a { p.x + width - knobArea.x, std::round(p.y + (height - knobArea.y) / 2.f) };
         ImVec2 const b { a.x + knobArea.x, a.y + knobArea.y };
         float const radius = knobArea.y / 2.f;
-        draw->AddRectFilled(a, b, f.on ? CLAY : hovered ? hex(0xB9B4A5) : TRACK, radius);
+        draw->AddRectFilled(a, b, f.on ? theme.accent : hovered ? theme.trackHover : theme.track, radius);
         draw->AddCircleFilled(
-            { a.x + radius + *slide * (knobArea.x - knobArea.y), a.y + radius }, radius - px(3), CARD, 24
+            { a.x + radius + *slide * (knobArea.x - knobArea.y), a.y + radius }, radius - px(3), theme.knob, 24
         );
     }
 
     // Label, a box to type an exact number, and a thin slider underneath
-    void sliderRow(char const* name, float* value, float min, float max, float typedMax, char const* format, bool nested = false) {
+    void sliderRow(char const* name, float* value, float min, float max, float typedMax, char const* format, bool nested = false, float step = 0.01f) {
         float const indent = nested ? px(18) : 0.f;
         rowLine(indent);
         ImGui::PushID(name);
@@ -176,7 +221,7 @@ namespace {
         auto const local = ImGui::GetCursorPos();
         bool save = false;
 
-        drawText(s_strong, 16, { p.x + indent, p.y + top + (boxHeight - px(16) * 1.3f) / 2.f }, INK, name);
+        drawText(s_strong, 16, { p.x + indent, p.y + top + (boxHeight - px(16) * 1.3f) / 2.f }, theme.ink, name);
 
         ImGui::SetCursorPos({ local.x + width - boxWidth, local.y + top });
         ImGui::SetNextItemWidth(boxWidth);
@@ -191,18 +236,18 @@ namespace {
         bool const held = ImGui::IsItemActive();
         if (held) {
             float const t = std::clamp((ImGui::GetIO().MousePos.x - left) / (right - left), 0.f, 1.f);
-            *value = std::round((min + t * (max - min)) * 100.f) / 100.f;
+            *value = min + t * (max - min);
         }
         save |= ImGui::IsItemDeactivated();
-        *value = std::clamp(*value, min, typedMax);
+        *value = std::clamp(std::round(*value / step) * step, min, typedMax);
 
         float const y = std::round(p.y + top + boxHeight + trackHeight / 2.f);
         float const at = left + std::clamp((*value - min) / (max - min), 0.f, 1.f) * (right - left);
         auto* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled({ left - knob, y - px(2) }, { right + knob, y + px(2) }, SELECTED, px(2));
-        draw->AddRectFilled({ left - knob, y - px(2) }, { at, y + px(2) }, CLAY, px(2));
-        draw->AddCircleFilled({ at, y }, knob, held || ImGui::IsItemHovered() ? CLAY_DEEP : CLAY, 24);
-        draw->AddCircleFilled({ at, y }, knob - px(2), CARD, 24);
+        draw->AddRectFilled({ left - knob, y - px(2) }, { right + knob, y + px(2) }, theme.selected, px(2));
+        draw->AddRectFilled({ left - knob, y - px(2) }, { at, y + px(2) }, theme.accent, px(2));
+        draw->AddCircleFilled({ at, y }, knob, held || ImGui::IsItemHovered() ? theme.accentText : theme.accent, 24);
+        draw->AddCircleFilled({ at, y }, knob - px(2), theme.knob, 24);
 
         ImGui::SetCursorPos({ local.x, local.y + total });
         ImGui::Dummy({ 0.f, 0.f });
@@ -211,10 +256,10 @@ namespace {
     }
 
     bool button(char const* text, float width, bool primary = false) {
-        ImGui::PushStyleColor(ImGuiCol_Button, primary ? CLAY_DEEP : CARD);
-        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, primary ? hex(0xA34926) : HOVER);
-        ImGui::PushStyleColor(ImGuiCol_ButtonActive, primary ? hex(0x8F3F20) : SELECTED);
-        ImGui::PushStyleColor(ImGuiCol_Text, primary ? CARD : INK);
+        ImGui::PushStyleColor(ImGuiCol_Button, primary ? theme.primary : theme.card);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, primary ? theme.primaryHover : theme.hover);
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, primary ? theme.primaryActive : theme.selected);
+        ImGui::PushStyleColor(ImGuiCol_Text, primary ? theme.onPrimary : theme.ink);
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, primary ? 0.f : 1.f);
         bool const pressed = ImGui::Button(text, { width, px(34) });
         ImGui::PopStyleVar();
@@ -230,7 +275,7 @@ namespace {
         float const height = px(36);
         float const each = (width - px(6)) / choices.size();
         auto* draw = ImGui::GetWindowDrawList();
-        draw->AddRectFilled(p, { p.x + width, p.y + height }, SIDEBAR, px(10));
+        draw->AddRectFilled(p, { p.x + width, p.y + height }, theme.sidebar, px(10));
 
         bool changed = false;
         for (int i = 0; i < static_cast<int>(choices.size()); i++) {
@@ -245,16 +290,16 @@ namespace {
             }
             ImGui::EndDisabled();
             if (*value == i) {
-                draw->AddRectFilled(a, b, CARD, px(8));
-                draw->AddRect(a, b, LINE, px(8));
+                draw->AddRectFilled(a, b, theme.card, px(8));
+                draw->AddRect(a, b, theme.line, px(8));
             }
             else if (ImGui::IsItemHovered()) {
-                draw->AddRectFilled(a, b, HOVER, px(8));
+                draw->AddRectFilled(a, b, theme.hover, px(8));
             }
             auto const size = textSize(s_strong, 15, choices[i]);
             drawText(
                 s_strong, 15, { (a.x + b.x - size.x) / 2.f, (a.y + b.y - size.y) / 2.f },
-                *value == i ? INK : i >= usable ? hex(0xA9A69A) : MUTED, choices[i]
+                *value == i ? theme.ink : i >= usable ? theme.faint : theme.muted, choices[i]
             );
             ImGui::PopID();
         }
@@ -266,14 +311,9 @@ namespace {
 
     void turnEverythingOff() {
         auto& cfg = Config::get();
-        Config const defaults;
-        for (auto* f : cfg.features()) f->on = false;
         // Sub-options go back to their defaults, so features work when turned on again
-        for (auto option : {
-            &Config::noclipP1, &Config::noclipP2, &Config::noclipTint, &Config::rainbow1, &Config::rainbow2,
-            &Config::rainbowWave, &Config::hudCheat, &Config::hudNoclip, &Config::speedAudio,
-        }) {
-            (cfg.*option).on = (defaults.*option).on;
+        for (auto* f : cfg.features()) {
+            if (f != &cfg.darkMenu) f->on = f->standard;
         }
         if (Replay::get().isPlaying()) Replay::get().setMode(Replay::Mode::Off);
         cfg.save();
@@ -299,7 +339,7 @@ namespace {
         if (mode == 1) status += host.inLevel ? " Recording from the start of the level." : " Recording starts when you open a level.";
         if (mode == 2) status += host.inLevel ? " Your own clicks are ignored while it plays." : " It plays when you open a level.";
         if (mode != 0 && host.inLevel && host.paused) status += " Restart the level to begin.";
-        label(s_body, 14, MUTED, status.c_str());
+        label(s_body, 14, theme.muted, status.c_str());
         gap(12);
         endCard();
 
@@ -321,17 +361,79 @@ namespace {
         }
         if (!s_replayStatus.empty()) {
             gap(9);
-            label(s_body, 14, CLAY_DEEP, s_replayStatus.c_str());
+            label(s_body, 14, theme.accentText, s_replayStatus.c_str());
         }
         if (!s_replayFiles.empty()) {
             gap(12);
-            label(s_strong, 14, MUTED, "Saved replays");
+            label(s_strong, 14, theme.muted, "Saved replays");
             gap(4);
             for (auto const& file : s_replayFiles) {
                 if (ImGui::Selectable(file.c_str(), file == s_replayName, 0, { 0.f, px(26) })) s_replayName = file;
             }
         }
         gap(12);
+        endCard();
+    }
+
+    void bufferPage(ui::Host const& host) {
+        auto& cfg = Config::get();
+        beginCard("buffer");
+        toggleRow(cfg.buffer);
+        std::string status = host.bufferStatus;
+        if (!host.otherBuffer.empty()) {
+            status = host.otherBuffer + " delays clicks too. Turn one of them off, or your clicks get held back twice.";
+        }
+        if (cfg.buffer && !status.empty()) {
+            label(s_body, 14, theme.accentText, status.c_str());
+            gap(12);
+        }
+        endCard();
+
+        beginCard("size");
+        sliderRow("Size in steps", &cfg.bufferSize, 1.f, 60.f, 60.f, "%.0f", false, 1.f);
+        std::array<char const*, 7> const names { "2", "4", "8", "16", "24", "32", "40" };
+        std::array<float, 7> const sizes { 2.f, 4.f, 8.f, 16.f, 24.f, 32.f, 40.f };
+        auto const match = std::ranges::find(sizes, cfg.bufferSize);
+        int picked = match == sizes.end() ? -1 : static_cast<int>(match - sizes.begin());
+        if (segmented("sizes", names, &picked, 7)) {
+            cfg.bufferSize = sizes[picked];
+            cfg.save();
+        }
+        gap(9);
+        int const ms = static_cast<int>(std::lround(cfg.bufferSize / 0.24f));
+        auto const about = "A click is held back for at most " + std::to_string(ms) + " ms. Bigger saves more clicks, but feels less exact.";
+        label(s_body, 14, theme.muted, about.c_str());
+        gap(12);
+        endCard();
+
+        beginCard("parts");
+        toggleRow(cfg.bufferPress);
+        toggleRow(cfg.bufferRelease);
+        toggleRow(cfg.bufferWave);
+        endCard();
+    }
+
+    std::string lowercase(std::string_view text) {
+        std::string out(text);
+        std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        return out;
+    }
+
+    // Everything whose name or description contains what was typed
+    void searchPage() {
+        auto const wanted = lowercase(s_search);
+        bool any = false;
+        beginCard("results");
+        for (auto* f : Config::get().features()) {
+            if (!lowercase(f->name).contains(wanted) && !lowercase(f->desc).contains(wanted)) continue;
+            toggleRow(*f);
+            any = true;
+        }
+        if (!any) {
+            gap(12);
+            label(s_body, 15, theme.muted, "Nothing matches that.");
+            gap(12);
+        }
         endCard();
     }
 
@@ -351,13 +453,24 @@ namespace {
                     toggleRow(cfg.noclipP1, true);
                     toggleRow(cfg.noclipP2, true);
                     toggleRow(cfg.noclipTint, true);
+                    toggleRow(cfg.noclipLimit, true);
+                    if (cfg.noclipLimit) sliderRow("Lowest accuracy %", &cfg.noclipMinimum, 50.f, 100.f, 100.f, "%.1f", true, 0.1f);
                 }
                 endCard();
                 beginCard("player");
                 toggleRow(cfg.jumpHack);
+                toggleRow(cfg.autoClick);
+                if (cfg.autoClick) {
+                    toggleRow(cfg.autoClickHold, true);
+                    sliderRow("Clicks per second", &cfg.autoClickRate, 1.f, 30.f, 60.f, "%.0f", true, 1.f);
+                }
                 toggleRow(cfg.respawn);
                 if (cfg.respawn) sliderRow("Seconds", &cfg.respawnTime, 0.f, 3.f, 5.f, "%.2f", true);
                 endCard();
+                break;
+
+            case ui::Page::Buffer:
+                bufferPage(host);
                 break;
 
             case ui::Page::Speed: {
@@ -375,6 +488,9 @@ namespace {
                 gap(12);
                 toggleRow(cfg.speedAudio);
                 endCard();
+                beginCard("frames");
+                toggleRow(cfg.frameStep);
+                endCard();
                 break;
             }
 
@@ -385,8 +501,16 @@ namespace {
                 break;
 
             case ui::Page::Visual:
+                beginCard("trajectory");
+                toggleRow(cfg.trajectory);
+                if (cfg.trajectory) sliderRow("Length in steps", &cfg.trajectoryLength, 30.f, 400.f, 400.f, "%.0f", true, 1.f);
+                endCard();
                 beginCard("visual");
-                rows(Feature::Window::Visual);
+                for (auto* f : cfg.features()) {
+                    if (f->window != Feature::Window::Visual || f == &cfg.trajectory) continue;
+                    toggleRow(*f);
+                    if (f == &cfg.waveSize && cfg.waveSize) sliderRow("Size", &cfg.waveScale, 0.1f, 3.f, 5.f, "%.2f", true);
+                }
                 endCard();
                 break;
 
@@ -417,12 +541,32 @@ namespace {
                 endCard();
                 beginCard("hud");
                 rows(Feature::Window::Hud);
+                if (cfg.hudText) {
+                    ImGui::SetNextItemWidth(-FLT_MIN);
+                    ImGui::InputTextWithHint("##message", "Your message", &cfg.hudMessage);
+                    if (ImGui::IsItemDeactivatedAfterEdit()) cfg.save();
+                    gap(12);
+                }
                 endCard();
                 break;
             }
 
             case ui::Page::Replay:
                 replayPage(host);
+                break;
+
+            case ui::Page::Settings:
+                beginCard("menu");
+                toggleRow(cfg.darkMenu);
+                gap(6);
+                endCard();
+                beginCard("actions");
+                gap(12);
+                if (button("Change hotkeys", ImGui::GetContentRegionAvail().x) && host.openHotkeys) host.openHotkeys();
+                gap(10);
+                if (button("Turn everything off", ImGui::GetContentRegionAvail().x)) turnEverythingOff();
+                gap(12);
+                endCard();
                 break;
 
             default:
@@ -436,11 +580,11 @@ namespace {
         bool const pressed = ImGui::InvisibleButton(name, size);
         if (selected || ImGui::IsItemHovered()) {
             ImGui::GetWindowDrawList()->AddRectFilled(
-                p, { p.x + size.x, p.y + size.y }, selected ? SELECTED : HOVER, px(8)
+                p, { p.x + size.x, p.y + size.y }, selected ? theme.selected : theme.hover, px(8)
             );
         }
         auto const text = textSize(selected ? s_strong : s_body, 16, name);
-        drawText(selected ? s_strong : s_body, 16, { p.x + px(12), p.y + (size.y - text.y) / 2.f }, INK, name);
+        drawText(selected ? s_strong : s_body, 16, { p.x + px(12), p.y + (size.y - text.y) / 2.f }, theme.ink, name);
         return pressed;
     }
 
@@ -450,12 +594,19 @@ namespace {
         ImGui::BeginChild("sidebar", size, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
 
         auto const p = ImGui::GetCursorScreenPos();
-        drawText(s_serif, 25, { p.x + px(12), p.y }, INK, "Claude's Plan");
+        drawText(s_serif, 25, { p.x + px(12), p.y }, theme.ink, "Claude's Plan");
         gap(44);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##search", "Search", &s_search);
+        gap(5);
 
+        bool const searching = !s_search.empty();
         for (size_t i = 0; i < PAGES.size(); i++) {
             auto const page = static_cast<ui::Page>(i);
-            if (navItem(PAGES[i].name, page == s_page)) s_page = page;
+            if (navItem(PAGES[i].name, !searching && page == s_page)) {
+                s_page = page;
+                s_search.clear();
+            }
         }
 
         char const* note = host.notSaving
@@ -463,12 +614,10 @@ namespace {
             : "Attempts that use a cheat aren't saved.";
         float const wrap = ImGui::GetContentRegionAvail().x - px(16);
         float const noteHeight = textSize(s_body, 13, note, wrap).y;
-        ImGui::SetCursorPosY(size.y - px(16) - px(35) * 2 - px(3) * 2 - noteHeight - px(10));
+        ImGui::SetCursorPosY(size.y - px(18) - noteHeight);
         auto const n = ImGui::GetCursorScreenPos();
-        drawText(s_body, 13, { n.x + px(12), n.y }, host.notSaving ? CLAY_DEEP : MUTED, note, wrap);
-        ImGui::Dummy({ 0.f, noteHeight + px(7) });
-        if (navItem("Change hotkeys", false) && host.openHotkeys) host.openHotkeys();
-        if (navItem("Turn everything off", false)) turnEverythingOff();
+        drawText(s_body, 13, { n.x + px(12), n.y }, host.notSaving ? theme.accentText : theme.muted, note, wrap);
+        ImGui::Dummy({ 0.f, noteHeight });
 
         ImGui::EndChild();
         ImGui::PopStyleVar(2);
@@ -479,11 +628,12 @@ namespace {
         ImGui::BeginChild("content", size, ImGuiChildFlags_AlwaysUseWindowPadding, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         ImGui::PopStyleVar();
 
-        auto const& info = PAGES[static_cast<size_t>(s_page)];
+        bool const searching = !s_search.empty();
+        PageInfo const info = searching ? PageInfo { "Search", "Every option that matches." } : PAGES[static_cast<size_t>(s_page)];
         auto const p = ImGui::GetCursorScreenPos();
         float const width = ImGui::GetContentRegionAvail().x;
-        drawText(s_serif, 31, p, INK, info.name);
-        drawText(s_body, 15, { p.x, p.y + px(42) }, MUTED, info.about);
+        drawText(s_serif, 31, p, theme.ink, info.name);
+        drawText(s_body, 15, { p.x, p.y + px(42) }, theme.muted, info.about);
 
         // Close button
         float const box = px(32);
@@ -491,19 +641,20 @@ namespace {
         bool const close = ImGui::InvisibleButton("close", { box, box });
         auto* draw = ImGui::GetWindowDrawList();
         if (ImGui::IsItemHovered()) {
-            draw->AddRectFilled({ p.x + width - box, p.y }, { p.x + width, p.y + box }, HOVER, px(8));
+            draw->AddRectFilled({ p.x + width - box, p.y }, { p.x + width, p.y + box }, theme.hover, px(8));
         }
         ImVec2 const c { p.x + width - box / 2.f, p.y + box / 2.f };
         float const arm = px(5);
-        draw->AddLine({ c.x - arm, c.y - arm }, { c.x + arm, c.y + arm }, MUTED, px(2));
-        draw->AddLine({ c.x - arm, c.y + arm }, { c.x + arm, c.y - arm }, MUTED, px(2));
+        draw->AddLine({ c.x - arm, c.y - arm }, { c.x + arm, c.y + arm }, theme.muted, px(2));
+        draw->AddLine({ c.x - arm, c.y + arm }, { c.x + arm, c.y - arm }, theme.muted, px(2));
 
         ImGui::SetCursorScreenPos({ p.x, p.y + px(74) });
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.f, 0.f));
         // A separate id for each page, so every page remembers its own scroll position
         ImGui::BeginChild(info.name, { 0.f, 0.f });
         ImGui::PopStyleVar();
-        drawPage(host);
+        if (searching) searchPage();
+        else drawPage(host);
         ImGui::EndChild();
         ImGui::EndChild();
 
@@ -540,34 +691,19 @@ void ui::setup(float windowHeight) {
     style.ScrollbarSize = px(9);
     style.ScrollbarRounding = px(5);
 
-    auto const set = [&style](ImGuiCol slot, ImU32 color) {
-        style.Colors[slot] = ImGui::ColorConvertU32ToFloat4(color);
-    };
-    set(ImGuiCol_Text, INK);
-    set(ImGuiCol_TextDisabled, hex(0x8C897E));
-    set(ImGuiCol_WindowBg, PAPER);
-    set(ImGuiCol_ChildBg, hex(0, 0));
-    set(ImGuiCol_Border, hex(0xD9D5C8));
-    set(ImGuiCol_FrameBg, CARD);
-    set(ImGuiCol_FrameBgHovered, CARD);
-    set(ImGuiCol_FrameBgActive, CARD);
-    set(ImGuiCol_Header, SELECTED);
-    set(ImGuiCol_HeaderHovered, HOVER);
-    set(ImGuiCol_HeaderActive, SELECTED);
-    set(ImGuiCol_ScrollbarBg, hex(0, 0));
-    set(ImGuiCol_ScrollbarGrab, hex(0xD5D1C3));
-    set(ImGuiCol_ScrollbarGrabHovered, TRACK);
-    set(ImGuiCol_ScrollbarGrabActive, hex(0xB9B4A5));
-    set(ImGuiCol_TextSelectedBg, hex(0xF2C9B8));
+    applyTheme();
 }
 
 void ui::setPage(Page page) { s_page = page; }
 
+void ui::setSearch(char const* text) { s_search = text; }
+
 void ui::refresh() { s_replayFiles = Replay::list(); }
 
 void ui::draw(Host const& host) {
+    if (s_dark != Config::get().darkMenu.on) applyTheme();
     auto const display = ImGui::GetIO().DisplaySize;
-    ImVec2 const size { std::min(px(880), std::round(display.x * 0.94f)), std::min(px(600), std::round(display.y * 0.92f)) };
+    ImVec2 const size { std::min(px(880), std::round(display.x * 0.94f)), std::min(px(640), std::round(display.y * 0.92f)) };
     ImVec2 const pos { std::round((display.x - size.x) / 2.f), std::round((display.y - size.y) / 2.f) };
 
     ImGui::GetBackgroundDrawList()->AddRectFilled({ 0.f, 0.f }, display, hex(0x141413, 120));
@@ -585,7 +721,7 @@ void ui::draw(Host const& host) {
 
     float const side = px(214);
     ImGui::GetWindowDrawList()->AddRectFilled(
-        pos, { pos.x + side, pos.y + size.y }, SIDEBAR, px(16), ImDrawFlags_RoundCornersLeft
+        pos, { pos.x + side, pos.y + size.y }, theme.sidebar, px(16), ImDrawFlags_RoundCornersLeft
     );
     drawSidebar(host, { side, size.y });
     ImGui::SameLine(0.f, 0.f);

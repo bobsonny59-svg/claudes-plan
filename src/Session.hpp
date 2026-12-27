@@ -10,6 +10,8 @@ struct Session {
 
     // A cheat was used in this attempt, so nothing from it may be saved
     bool tainted = false;
+    // The click buffer moved a click in this attempt, which also counts as a cheat
+    bool assisted = false;
 
     int ticks = 0;
     int deadTicks = 0;
@@ -20,6 +22,7 @@ struct Session {
     std::deque<Clock::time_point> clicks;
     int totalClicks = 0;
     float best = 0.f;
+    float lastDeath = -1.f;
     Clock::time_point opened = Clock::now();
 
     static Session& get() {

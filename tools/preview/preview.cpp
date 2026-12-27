@@ -99,7 +99,7 @@ int main(int argc, char** argv) {
         io.DisplaySize = { float(shot.w), float(shot.h) };
         io.DeltaTime = 1 / 60.f;
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
-        ui::setup(std::clamp(shot.h / 1080.f, 0.6f, 3.f));
+        ui::setup(float(shot.h));
         ui::setPage(shot.page);
         ui::refresh();
 
@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
 
         // Try to drag the panel by its sidebar, its heading and its edge
         auto const before = place();
-        float const s = std::clamp(shot.h / 1080.f, 0.6f, 3.f);
+        float const s = ui::scale();
         for (ImVec2 const grab : { ImVec2(60 * s, 35 * s), ImVec2(520 * s, 50 * s), ImVec2(2, 300 * s) }) {
             io.AddMousePosEvent(before.x + grab.x, before.y + grab.y); frame();
             io.AddMouseButtonEvent(0, true); frame();

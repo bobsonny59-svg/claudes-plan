@@ -17,8 +17,9 @@ namespace ui {
         std::function<void()> restartLevel;
     };
 
-    // Loads fonts and colours. Scale is 1 on a 1080p window.
-    void setup(float scale);
+    // Loads fonts and colours, sized for a game window this many pixels tall
+    void setup(float windowHeight);
+    float scale();
     void draw(Host const& host);
     void setPage(Page page);
     // Call when the menu opens

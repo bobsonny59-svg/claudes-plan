@@ -215,7 +215,9 @@ namespace {
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, primary ? hex(0xA34926) : HOVER);
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, primary ? hex(0x8F3F20) : SELECTED);
         ImGui::PushStyleColor(ImGuiCol_Text, primary ? CARD : INK);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, primary ? 0.f : 1.f);
         bool const pressed = ImGui::Button(text, { width, px(34) });
+        ImGui::PopStyleVar();
         ImGui::PopStyleColor(4);
         return pressed;
     }
@@ -509,8 +511,11 @@ namespace {
     }
 }
 
-void ui::setup(float scale) {
-    s_scale = scale;
+float ui::scale() { return s_scale; }
+
+void ui::setup(float windowHeight) {
+    // 1 on a 1080p window. Never below 0.8, so text stays readable in small windows.
+    s_scale = std::clamp(windowHeight / 1080.f, 0.8f, 3.f);
 
     auto& io = ImGui::GetIO();
     s_body = loadFont("segoeui.ttf", px(16));

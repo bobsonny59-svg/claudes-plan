@@ -34,7 +34,7 @@ namespace {
 
     void setupMenu() {
         auto const frame = CCDirector::get()->getOpenGLView()->getFrameSize() * geode::utils::getDisplayFactor();
-        ui::setup(std::clamp(frame.height / 1080.f, 0.6f, 3.f));
+        ui::setup(frame.height);
     }
 
     void drawMenu() {

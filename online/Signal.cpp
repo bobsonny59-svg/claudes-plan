@@ -4,6 +4,7 @@
 #include <winhttp.h>
 #include <algorithm>
 #include <chrono>
+#include <utility>
 
 namespace {
     constexpr wchar_t SERVER[] = L"ntfy.sh";

@@ -1,0 +1,43 @@
+name: Online tests
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["online/**", "tools/onlinetest/**", ".github/workflows/online.yml"]
+
+jobs:
+  room:
+    name: Everyone sees the same level
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build with memory checks
+        run: |
+          clang++ -std=c++23 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -Wall -Wextra \
+            -Ionline tools/onlinetest/room.cpp online/Room.cpp -o room
+      - name: Run different seeds side by side
+        run: |
+          pids=()
+          for i in 0 1 2 3; do ./room 300 $((i * 100000 + 1)) & pids+=($!); done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+
+  connection:
+    name: Real connections
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [offline, board]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build
+        shell: bash
+        run: |
+          git clone -q --depth 1 -b v1.3.18 https://github.com/lsalzman/enet.git enet
+          clang -O2 -c -Ienet/include -Wno-everything enet/{callbacks,compress,host,list,packet,peer,protocol,win32}.c
+          clang++ -std=c++23 -O2 -DNOMINMAX -DWIN32_LEAN_AND_MEAN -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH \
+            -Ienet/include -Ionline tools/onlinetest/connection.cpp online/*.cpp *.o \
+            -lws2_32 -lwinmm -lwinhttp -lbcrypt -o connection.exe
+      - name: Run
+        shell: bash
+        run: ./connection.exe ${{ matrix.part }}

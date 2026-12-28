@@ -63,4 +63,8 @@ Every push is built by [GitHub Actions](.github/workflows/build.yml), so the eas
 
 Licence texts for the multiplayer editor's parts are in [online/THIRD-PARTY.md](online/THIRD-PARTY.md).
 
+## Licence
+
+[MIT](LICENSE). The projects under Credits keep their own licences.
+
 This is a fan project. It isn't made or approved by RobTop Games or Anthropic.

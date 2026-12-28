@@ -308,6 +308,7 @@ namespace {
         size_t m_sweep = 0;
         size_t m_selectionSweep = 0;
         unsigned m_lastCount = 0;
+        std::optional<Clock::time_point> m_emptySince;
         Clock::time_point m_quietUntil;
         Clock::time_point m_lastTest;
         Clock::time_point m_nextScan;
@@ -358,14 +359,21 @@ namespace {
             auto const level = editor->m_level;
             if (!level) return;
             std::string const name = std::string(level->m_levelName) + " backup";
-            GJGameLevel* copy = nullptr;
+            std::string const text = packLevel(editor->getLevelString());
+            // Never replaces a level, not even an older backup. That one may be the good one.
+            std::unordered_set<std::string> taken;
             for (auto other : CCArrayExt<GJGameLevel*>(LocalLevelManager::get()->m_localLevels)) {
-                if (other != level && std::string(other->m_levelName) == name) copy = other;
+                std::string const theirs = other->m_levelName;
+                if (other == level || !theirs.starts_with(name)) continue;
+                if (std::string(other->m_levelString) == text) return;
+                taken.insert(theirs);
             }
-            if (!copy) copy = GameLevelManager::get()->createNewLevel();
+            auto const copy = GameLevelManager::get()->createNewLevel();
             if (!copy) return;
-            copy->m_levelName = name;
-            copy->m_levelString = packLevel(editor->getLevelString());
+            std::string free = name;
+            for (int i = 2; taken.contains(free); i++) free = fmt::format("{} {}", name, i);
+            copy->m_levelName = free;
+            copy->m_levelString = text;
             copy->m_songID = level->m_songID;
             copy->m_audioTrack = level->m_audioTrack;
             copy->m_songIDs = level->m_songIDs;
@@ -475,6 +483,7 @@ namespace {
             m_retired.clear();
             m_stale.clear();
             m_lastCount = 0;
+            m_emptySince.reset();
         }
 
         void updateEditor(float dt) {
@@ -567,6 +576,8 @@ namespace {
                     return true;
                 }
             }
+            // You deleted it a moment ago, and the next scan will tell everyone
+            if (!m_editor->m_objects->containsObject(object)) return true;
             this->remove(id);
             if (!value) return true;
             auto const made = this->create(id, *value);
@@ -656,6 +667,11 @@ namespace {
         }
 
         void findNewAndGone() {
+            // An empty level is more likely to be the editor closing than someone deleting everything
+            if (m_editor->m_objects->count() > 0 || m_tracked.empty()) m_emptySince.reset();
+            else if (!m_emptySince) m_emptySince = Clock::now();
+            if (m_emptySince && Clock::now() - *m_emptySince < 1s) return;
+
             m_pass++;
             for (auto object : CCArrayExt<GameObject*>(m_editor->m_objects)) {
                 auto const it = m_tracked.find(object);

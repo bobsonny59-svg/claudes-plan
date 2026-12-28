@@ -3,7 +3,7 @@ name: Build Claude's Plan
 on:
   workflow_dispatch:
   push:
-    paths-ignore: ["tools/**", ".github/workflows/preview.yml"]
+    paths-ignore: ["tools/**", ".github/workflows/preview.yml", ".github/workflows/online.yml"]
 
 jobs:
   build:

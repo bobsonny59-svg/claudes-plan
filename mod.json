@@ -5,10 +5,10 @@
 	},
 	"id": "claudes.plan",
 	"name": "Claude's Plan",
-	"version": "v1.2.1",
+	"version": "v1.3.0",
 	"developer": "Claudes Plan",
-	"description": "A mod menu with a click buffer, trajectory, noclip, speedhack, hitboxes, a replay bot and more.",
-	"tags": ["cheat", "utility", "gameplay", "offline"],
+	"description": "A mod menu with a multiplayer editor, click buffer, trajectory, noclip, speedhack, hitboxes, a replay bot and more.",
+	"tags": ["cheat", "utility", "gameplay", "editor", "online"],
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
 	},

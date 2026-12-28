@@ -1,7 +1,9 @@
 // Opens and closes the menu, and connects it to the game.
 
 #include "Buffer.hpp"
+#include "Collab.hpp"
 #include "Config.hpp"
+#include "Menu.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
 #include "Ui.hpp"
@@ -13,24 +15,34 @@
 
 using namespace geode::prelude;
 
+void setMenuVisible(bool visible) {
+    auto& imgui = ImGuiCocos::get();
+    if (!imgui.isInitialized()) return;
+    imgui.setVisible(visible);
+
+    if (visible) {
+        ui::refresh();
+        PlatformToolbox::showCursor();
+        return;
+    }
+
+    Config::get().save();
+    // The cursor is normally hidden during a level, unless "Show Cursor" is on
+    auto layer = PlayLayer::get();
+    if (layer && !layer->m_isPaused && !layer->m_hasCompletedLevel && !GameManager::get()->getGameVariable("0024")) {
+        PlatformToolbox::hideCursor();
+    }
+}
+
 namespace {
-    void setMenuVisible(bool visible) {
-        auto& imgui = ImGuiCocos::get();
-        if (!imgui.isInitialized()) return;
-        imgui.setVisible(visible);
-
-        if (visible) {
-            ui::refresh();
-            PlatformToolbox::showCursor();
-            return;
-        }
-
-        Config::get().save();
-        // The cursor is normally hidden during a level, unless "Show Cursor" is on
-        auto layer = PlayLayer::get();
-        if (layer && !layer->m_isPaused && !layer->m_hasCompletedLevel && !GameManager::get()->getGameVariable("0024")) {
-            PlatformToolbox::hideCursor();
-        }
+    ui::Online onlineView() {
+        auto view = collab::view();
+        constexpr std::pair<char const*, char const*> others[] {
+            { "alk.editor-collab", "Editor Collab" }, { "d050.multiplayeredit", "Multiplayer Edit" },
+            { "zyyedev.multiplayereditor", "Multiplayer Editor" },
+        };
+        for (auto const& [id, name] : others) if (Loader::get()->isModLoaded(id)) view.otherMod = name;
+        return view;
     }
 
     void setupMenu() {
@@ -59,6 +71,14 @@ namespace {
                     if (auto layer = PlayLayer::get(); layer && !layer->m_isPaused) layer->resetLevelFromStart();
                 });
             },
+            .online = onlineView(),
+            .openRoom = [] { queueInMainThread(collab::openRoom); },
+            .joinRoom = [](std::string code, std::string address) {
+                queueInMainThread([=] { collab::joinRoom(code, address); });
+            },
+            .leaveRoom = [] { queueInMainThread(collab::leaveRoom); },
+            .copyCode = [] { queueInMainThread(collab::copyCode); },
+            .copyAddress = [] { queueInMainThread(collab::copyAddress); },
         });
     }
 

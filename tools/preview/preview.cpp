@@ -83,7 +83,7 @@ namespace {
 
 int main(int argc, char** argv) {
     std::string const folder = argc > 1 ? argv[1] : ".";
-    struct Shot { char const* name; ui::Page page; int w, h; bool options; bool dark = false; char const* search = ""; };
+    struct Shot { char const* name; ui::Page page; int w, h; bool options; bool dark = false; char const* search = ""; int online = 0; };
     using P = ui::Page;
     std::vector<Shot> const shots {
         { "01-player", P::Player, 1920, 1080, true }, { "02-buffer", P::Buffer, 1920, 1080, true },
@@ -92,6 +92,9 @@ int main(int argc, char** argv) {
         { "07-hud", P::Hud, 1920, 1080, false }, { "08-replay", P::Replay, 1920, 1080, false },
         { "09-settings-dark", P::Settings, 1920, 1080, false, true }, { "10-buffer-dark", P::Buffer, 1920, 1080, true, true },
         { "11-search", P::Player, 1920, 1080, false, false, "wave" }, { "12-player-small-window", P::Player, 1280, 720, true },
+        { "13-online", P::Online, 1920, 1080, false }, { "14-online-hosting", P::Online, 1920, 1080, false, false, "", 1 },
+        { "15-online-guest-dark", P::Online, 1920, 1080, false, true, "", 2 }, { "16-online-problem", P::Online, 1280, 720, false, false, "", 3 },
+        { "17-online-hosting-small", P::Online, 1280, 720, false, false, "", 1 },
     };
     bool fixed = true;
 
@@ -111,7 +114,18 @@ int main(int argc, char** argv) {
         auto& cfg = Config::get();
         for (auto f : { &cfg.noclip, &cfg.respawn, &cfg.rainbow, &cfg.speedhack, &cfg.buffer, &cfg.trajectory, &cfg.autoClick }) f->on = shot.options;
         cfg.speed = 0.75f;
-        ui::Host const host { .inLevel = true, .notSaving = shot.options, .bufferStatus = "Moved 14 of 96 clicks since you opened this level." };
+        ui::Host host { .inLevel = true, .notSaving = shot.options, .bufferStatus = "Moved 14 of 96 clicks since you opened this level." };
+        auto& online = host.online;
+        online.inEditor = shot.online == 0;
+        if (shot.online == 1 || shot.online == 2) {
+            online.state = shot.online == 1 ? ui::Online::State::Hosting : ui::Online::State::Guest;
+            online.code = "K7PM-3XQW";
+            online.people = { { "Sam (you)", 0x50A0FF, "Host" }, { "RobTopFan2013", 0x6ED278, "" }, { "Alex", 0xFFC83C, "Playtesting" } };
+        }
+        if (shot.online == 3) {
+            online.problem = true;
+            online.status = "No open room has that code. Check the code, and that your friend's room is still open.";
+        }
 
         auto const frame = [&] {
             ImGui::NewFrame();

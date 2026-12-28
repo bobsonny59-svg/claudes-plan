@@ -55,6 +55,7 @@ namespace {
         { "Icons", "Icons and colours." },
         { "HUD", "Text shown on screen while you play." },
         { "Replay", "Record a run and play it back." },
+        { "Online", "Build a level together with friends, live." },
         { "Settings", "This menu, and its hotkeys." },
     }};
 
@@ -68,6 +69,9 @@ namespace {
     std::string s_replayName;
     std::string s_replayStatus;
     std::vector<std::string> s_replayFiles;
+    std::string s_joinCode;
+    std::string s_joinAddress;
+    bool s_byAddress = false;
 
     // Loads the light or dark colours, whichever is chosen in the menu
     void applyTheme() {
@@ -413,6 +417,136 @@ namespace {
         endCard();
     }
 
+    void onlineStatus(ui::Online const& online) {
+        if (online.status.empty()) return;
+        gap(10);
+        label(s_body, 14, online.problem ? theme.accentText : theme.muted, online.status.c_str());
+    }
+
+    // Everyone in the room, with the colour of their pointer in the editor
+    void peopleCard(ui::Online const& online) {
+        beginCard("people");
+        for (auto const& person : online.people) {
+            rowLine(0.f);
+            auto const p = ImGui::GetCursorScreenPos();
+            float const width = ImGui::GetContentRegionAvail().x;
+            float const height = px(40);
+            float const middle = p.y + height / 2.f;
+            ImGui::GetWindowDrawList()->AddCircleFilled({ p.x + px(6), middle }, px(6), hex(person.color), 24);
+            drawText(s_strong, 16, { p.x + px(24), middle - textSize(s_strong, 16, "A").y / 2.f }, theme.ink, person.name.c_str());
+            auto const note = textSize(s_body, 14, person.note.c_str());
+            drawText(s_body, 14, { p.x + width - note.x, middle - note.y / 2.f }, theme.muted, person.note.c_str());
+            ImGui::Dummy({ width, height });
+        }
+        endCard();
+    }
+
+    void hostingPage(ui::Host const& host) {
+        auto const& online = host.online;
+        beginCard("room");
+        gap(14);
+        label(s_strong, 14, theme.muted, "Room code");
+        gap(2);
+        auto const p = ImGui::GetCursorScreenPos();
+        drawText(s_serif, 34, p, theme.ink, online.code.c_str());
+        gap(48);
+        label(s_body, 14, theme.muted, "Your friend opens this page in their game and types the code. They need this mod too, in the same version.");
+        onlineStatus(online);
+        gap(12);
+        float const half = (ImGui::GetContentRegionAvail().x - px(10)) / 2.f;
+        if (button("Copy code", half, true) && host.copyCode) host.copyCode();
+        ImGui::SameLine(0.f, px(10));
+        if (button("Close room", half) && host.leaveRoom) host.leaveRoom();
+        gap(12);
+        endCard();
+
+        peopleCard(online);
+
+        beginCard("notes");
+        gap(12);
+        label(s_body, 14, theme.muted, "The room stays open while you're in the editor. Save like you always do. A copy from before you opened the room is in your levels, with \"backup\" in its name.");
+        gap(8);
+        label(s_body, 14, theme.muted, "Only give the code to people you trust. They can change anything in this level, and your games connect directly, so they could see your IP address.");
+        gap(12);
+        if (button("Copy my address instead", ImGui::GetContentRegionAvail().x) && host.copyAddress) host.copyAddress();
+        gap(8);
+        label(s_body, 14, theme.muted, "Only needed if the code can't connect. It works if your router forwards UDP port 24747 to this PC.");
+        gap(12);
+        endCard();
+    }
+
+    void onlinePage(ui::Host const& host) {
+        auto const& online = host.online;
+        using State = ui::Online::State;
+        if (online.state == State::Hosting) return hostingPage(host);
+
+        if (online.state != State::Idle) {
+            bool const joining = online.state == State::Joining;
+            beginCard("room");
+            gap(14);
+            label(s_strong, 16, theme.ink, joining ? ("Joining " + online.code).c_str() : "You're in the room");
+            if (!joining) {
+                gap(4);
+                label(s_body, 14, theme.muted, "Save the level if you want to keep your own copy.");
+            }
+            onlineStatus(online);
+            gap(12);
+            if (button(joining ? "Cancel" : "Leave room", ImGui::GetContentRegionAvail().x) && host.leaveRoom) host.leaveRoom();
+            gap(12);
+            endCard();
+            if (!joining) peopleCard(online);
+            return;
+        }
+
+        if (!online.otherMod.empty()) {
+            beginCard("other");
+            gap(12);
+            auto const text = online.otherMod + " shares levels too. Turn one of them off, or they will get in each other's way.";
+            label(s_body, 14, theme.accentText, text.c_str());
+            gap(12);
+            endCard();
+        }
+
+        beginCard("host");
+        gap(14);
+        label(s_strong, 16, theme.ink, "Share your level");
+        gap(4);
+        label(s_body, 14, theme.muted, online.inEditor
+            ? "Friends who join can see and edit this level with you, all at the same time."
+            : "Open one of your levels in the editor first, then come back to this page.");
+        gap(12);
+        ImGui::BeginDisabled(!online.inEditor);
+        if (button("Open a room", ImGui::GetContentRegionAvail().x, true) && host.openRoom) host.openRoom();
+        ImGui::EndDisabled();
+        gap(12);
+        endCard();
+
+        beginCard("join");
+        gap(14);
+        bool const busy = online.inEditor || online.inLevel;
+        label(s_strong, 16, theme.ink, "Join a friend");
+        gap(4);
+        label(s_body, 14, theme.muted, busy ? "Leave this level first, then join from the main menu." : "Type the room code your friend sent you.");
+        gap(12);
+        ImGui::BeginDisabled(busy);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##code", "ABCD-EFGH", &s_joinCode, ImGuiInputTextFlags_CharsUppercase);
+        if (s_byAddress) {
+            gap(8);
+            ImGui::SetNextItemWidth(-FLT_MIN);
+            ImGui::InputTextWithHint("##address", "Your friend's address, like 203.0.113.7:24747", &s_joinAddress);
+        }
+        gap(10);
+        float const half = (ImGui::GetContentRegionAvail().x - px(10)) / 2.f;
+        if (button("Join", half, true) && host.joinRoom) host.joinRoom(s_joinCode, s_byAddress ? s_joinAddress : "");
+        ImGui::SameLine(0.f, px(10));
+        if (button(s_byAddress ? "Use only the code" : "Use an address too", half)) s_byAddress = !s_byAddress;
+        ImGui::EndDisabled();
+        onlineStatus(online);
+        gap(12);
+        endCard();
+    }
+
     std::string lowercase(std::string_view text) {
         std::string out(text);
         std::ranges::transform(out, out.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -553,6 +687,10 @@ namespace {
 
             case ui::Page::Replay:
                 replayPage(host);
+                break;
+
+            case ui::Page::Online:
+                onlinePage(host);
                 break;
 
             case ui::Page::Settings:

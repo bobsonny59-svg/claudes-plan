@@ -448,7 +448,7 @@ namespace {
         label(s_strong, 14, theme.muted, "Room code");
         gap(2);
         auto const p = ImGui::GetCursorScreenPos();
-        drawText(s_serif, 34, p, theme.ink, online.code.c_str());
+        drawText(s_strong, 32, p, theme.ink, online.code.c_str());
         gap(48);
         label(s_body, 14, theme.muted, "Your friend opens this page in their game and types the code. They need this mod too, in the same version.");
         onlineStatus(online);
@@ -468,9 +468,9 @@ namespace {
         gap(8);
         label(s_body, 14, theme.muted, "Only give the code to people you trust. They can change anything in this level, and your games connect directly, so they could see your IP address.");
         gap(12);
-        if (button("Copy my address instead", ImGui::GetContentRegionAvail().x) && host.copyAddress) host.copyAddress();
+        if (button("Copy my address", ImGui::GetContentRegionAvail().x) && host.copyAddress) host.copyAddress();
         gap(8);
-        label(s_body, 14, theme.muted, "Only needed if the code can't connect. It works if your router forwards UDP port 24747 to this PC.");
+        label(s_body, 14, theme.muted, "Only needed if the code alone can't connect. Your friend uses it together with the code, and your router has to forward UDP port 24747 to this PC.");
         gap(12);
         endCard();
     }

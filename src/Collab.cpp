@@ -129,6 +129,14 @@ namespace {
         #undef COPY
     }
 
+    // Every object starts with its type. Anything else would only confuse the game.
+    bool looksLikeObject(std::string_view text) {
+        if (!std::ranges::all_of(text, [](char c) { return c >= ' ' && c <= '~'; })) return false;
+        if (cut(text, ',') != "1") return false;
+        int const type = number<int>(cut(text, ','));
+        return type > 0 && type < 10'000;
+    }
+
     bool inTransition() { return typeinfo_cast<CCTransitionScene*>(CCDirector::get()->getRunningScene()) != nullptr; }
 
     // The same way the game does it when you save
@@ -278,7 +286,6 @@ namespace {
         online::Transport m_net;
         Room m_room;
         Clock::time_point const m_epoch = Clock::now();
-        bool m_scheduled = false;
         bool m_openEditor = false;
 
         LevelEditorLayer* m_editor = nullptr;
@@ -342,10 +349,8 @@ namespace {
             m_state = state;
             m_refusal.clear();
             this->say("");
-            if (!m_scheduled) {
-                CCScheduler::get()->scheduleUpdateForTarget(this, 0, false);
-                m_scheduled = true;
-            }
+            // Does nothing if it is already running
+            CCScheduler::get()->scheduleUpdateForTarget(this, 0, false);
         }
 
         // Keeps a copy of your level from before anyone else touched it
@@ -570,6 +575,7 @@ namespace {
         }
 
         GameObject* create(uint64_t id, std::string const& value) {
+            if (!looksLikeObject(value)) return nullptr;
             auto const made = m_editor->createObjectsFromString(value, true, true);
             auto const object = made && made->count() ? typeinfo_cast<GameObject*>(made->objectAtIndex(0)) : nullptr;
             if (!object) return nullptr;

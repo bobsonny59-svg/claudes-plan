@@ -191,12 +191,13 @@ namespace {
     void doorIsLocked() {
         World world(2);
         auto const wrong = world.join("guess");
-        auto& room = world.guests[wrong]->room;
-        for (int i = 0; i < 2; i++) { world.updateAll(); world.deliverOne(); world.deliverOne(); }
         bool refused = false;
-        while (world.guests.contains(wrong)) {
-            for (auto const& notice : room.takeNotices()) refused |= notice.type == Notice::Type::Refused && notice.text == "Wrong room code.";
-            if (!world.deliverOne()) break;
+        // Looks after every single packet, because the guest is gone as soon as the host hangs up
+        for (int i = 0; i < 50 && world.guests.contains(wrong); i++) {
+            for (auto const& notice : world.guests[wrong]->room.takeNotices()) {
+                refused |= notice.type == Notice::Type::Refused && notice.text == "Wrong room code.";
+            }
+            if (!world.deliverOne()) world.updateAll();
         }
         CHECK(refused);
         CHECK(!world.guests.contains(wrong));

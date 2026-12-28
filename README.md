@@ -9,8 +9,8 @@ Works with Geometry Dash 2.2091 on Windows, and needs [Geode](https://geode-sdk.
 ## Install
 
 1. Install [Geode](https://geode-sdk.org/install).
-2. Sign in to GitHub, open the newest successful [build](https://github.com/bobsonny59-svg/claudes-plan/actions/workflows/build.yml), and download `claudes.plan` at the bottom of the page.
-3. Unzip it and put `claudes.plan.geode` in the `geode/mods` folder inside your Geometry Dash folder.
+2. Download `claudes.plan.geode` from the [latest release](https://github.com/bobsonny59-svg/claudes-plan/releases/latest).
+3. Close the game and put the file in the `geode/mods` folder inside your Geometry Dash folder.
 4. Start the game and press **Insert** or **F8** to open the menu.
 
 ## Build a level together
@@ -61,7 +61,7 @@ Every push is built by [GitHub Actions](.github/workflows/build.yml), so the eas
 - [ENet](https://github.com/lsalzman/enet) by Lee Salzman
 - [Geode](https://github.com/geode-sdk/geode), [gd-imgui-cocos](https://github.com/matcool/gd-imgui-cocos) and [Dear ImGui](https://github.com/ocornut/imgui)
 
-Licence texts for the multiplayer editor's parts are in [online/THIRD-PARTY.md](online/THIRD-PARTY.md).
+Their licence texts are in [online/THIRD-PARTY.md](online/THIRD-PARTY.md).
 
 ## Licence
 

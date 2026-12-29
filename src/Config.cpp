@@ -22,6 +22,7 @@ std::span<Feature* const> Config::features() {
         &trajectory, &hitboxes, &hitboxDeath, &hitboxTrail, &noShake, &noDeathFx, &noSpawnFx, &noParticles, &noCircles,
         &noTrail, &alwaysTrail, &solidWave, &waveSize, &noAttempt, &noPauseBtn,
         &unlockIcons, &rainbow, &rainbow1, &rainbow2, &rainbowWave,
+        &hudWindow, &hudWindowCount, &windowReleases,
         &hudCheat, &hudFps, &hudCps, &hudPercent, &hudAttempt, &hudNoclip, &hudBuffer, &hudBest, &hudDeath, &hudTime, &hudClock,
         &hudLevel, &hudPosition, &hudFrame, &hudText,
         &darkMenu,
@@ -55,6 +56,8 @@ void Config::load() {
     }
     hudOpacity = std::clamp(mod->getSavedValue<int>("hud-opacity", hudOpacity), 20, 255);
     hudCorner  = std::clamp(mod->getSavedValue<int>("hud-corner", hudCorner), 0, 3);
+    windowFps  = mod->getSavedValue<int>("window-fps", windowFps);
+    if (std::ranges::find(WINDOW_FPS, windowFps) == WINDOW_FPS.end()) windowFps = WINDOW_FPS.front();
     hudMessage = mod->getSavedValue<std::string>("hud-message", hudMessage);
 }
 
@@ -68,6 +71,7 @@ void Config::save() {
     }
     mod->setSavedValue<int>("hud-opacity", hudOpacity);
     mod->setSavedValue<int>("hud-corner", hudCorner);
+    mod->setSavedValue<int>("window-fps", windowFps);
     mod->setSavedValue<std::string>("hud-message", hudMessage);
 }
 

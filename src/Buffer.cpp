@@ -17,8 +17,6 @@ namespace {
     // A few steps on the ground without dying counts as a safe landing
     constexpr int SAFE_LANDING = 3;
 
-    bool isFlying(PlayerObject* p) { return p->m_isShip || p->m_isBird || p->m_isDart || p->m_isSwing; }
-
     // How many steps ahead a prediction looks. Flying needs constant input, so looking
     // further than this would call everything deadly.
     int horizonFor(PlayerObject* p) {
@@ -32,13 +30,6 @@ namespace {
 Buffer& Buffer::get() {
     static Buffer instance;
     return instance;
-}
-
-bool Buffer::canPredict(PlayLayer* layer) const {
-    auto const p = layer->m_player1;
-    return p && Ghost::canPredict() && !p->m_isDead && !p->m_isLocked && !p->m_isDashing && !p->m_controlsDisabled
-        && !layer->m_isPlatformer && !layer->m_gameState.m_isDualMode && !layer->m_hasCompletedLevel
-        && !layer->m_levelEndAnimationStarted && !layer->m_isPaused;
 }
 
 Buffer::Outcome Buffer::tryInput(bool down, int hold, int horizon, bool grounded) {
@@ -63,7 +54,7 @@ Buffer::Outcome Buffer::tryInput(bool down, int hold, int horizon, bool grounded
 // One of them surviving is enough: the rest is up to you.
 bool Buffer::survives(bool down, bool& outOfTime) {
     auto const player = Ghost::base().player();
-    bool const grounded = !isFlying(player);
+    bool const grounded = !Ghost::isFlying(player);
     int const horizon = horizonFor(player);
     int const usual = static_cast<int>(std::lround(std::clamp(down ? m_holdLength : m_gapLength, 4.f, 60.f)));
 
@@ -141,9 +132,9 @@ bool Buffer::take(GJBaseGameLayer* baseLayer, bool down, bool isPlayer1) {
     }
 
     if (!cfg.buffer || !(down ? cfg.bufferPress : cfg.bufferRelease) || cfg.noclip || !this->trusted()) return false;
-    if (Replay::get().isPlaying() || !this->canPredict(layer)) return false;
+    if (Replay::get().isPlaying() || !Ghost::canPredict(layer)) return false;
     // Letting go of the button does nothing while a cube, ball or spider is on the ground
-    if (!down && !isFlying(layer->m_player1) && !layer->m_player1->m_isRobot && layer->m_player1->m_isOnGround) return false;
+    if (!down && !Ghost::isFlying(layer->m_player1) && !layer->m_player1->m_isRobot && layer->m_player1->m_isOnGround) return false;
 
     int const delay = this->search(layer, down);
     if (delay == 0) {
@@ -171,7 +162,7 @@ void Buffer::flush(GJBaseGameLayer* layer) {
 void Buffer::beginStep(PlayLayer* layer) {
     this->checkPredictions(layer);
 
-    if (!m_pending.empty() && (!Config::get().buffer || !this->canPredict(layer))) this->flush(layer);
+    if (!m_pending.empty() && (!Config::get().buffer || !Ghost::canPredict(layer))) this->flush(layer);
     while (!m_pending.empty() && m_pending.front().due <= m_tick) {
         auto const input = m_pending.front();
         m_pending.pop_front();
@@ -192,7 +183,7 @@ void Buffer::checkPredictions(PlayLayer* layer) {
     auto const& cfg = Config::get();
     auto& ghost = Ghost::checker();
     auto const real = layer->m_player1;
-    bool const possible = (cfg.buffer || cfg.trajectory) && !cfg.noclip && !cfg.jumpHack && this->canPredict(layer);
+    bool const possible = (cfg.buffer || cfg.trajectory) && !cfg.noclip && !cfg.jumpHack && Ghost::canPredict(layer);
 
     if (m_checking) {
         ghost.step();

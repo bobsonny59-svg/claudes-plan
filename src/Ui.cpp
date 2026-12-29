@@ -6,6 +6,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -672,6 +673,25 @@ namespace {
                 float opacity = std::round(cfg.hudOpacity / 2.55f);
                 sliderRow("Opacity %", &opacity, 10.f, 100.f, 100.f, "%.0f");
                 cfg.hudOpacity = static_cast<int>(std::lround(opacity * 2.55f));
+                endCard();
+                beginCard("windows");
+                toggleRow(cfg.hudWindow);
+                toggleRow(cfg.hudWindowCount);
+                if (cfg.hudWindow || cfg.hudWindowCount) {
+                    toggleRow(cfg.windowReleases, true);
+                    std::array<char const*, 4> const rates { "60 FPS", "120 FPS", "144 FPS", "240 FPS" };
+                    static_assert(rates.size() == WINDOW_FPS.size());
+                    int picked = static_cast<int>(std::ranges::find(WINDOW_FPS, cfg.windowFps) - WINDOW_FPS.begin());
+                    if (segmented("rates", rates, &picked, 4)) {
+                        cfg.windowFps = WINDOW_FPS[picked];
+                        cfg.save();
+                    }
+                    gap(8);
+                    char about[96];
+                    std::snprintf(about, sizeof(about), "One frame is %.1f ms. It shows up about half a second after you click.", 1000.f / cfg.windowFps);
+                    label(s_body, 14, theme.muted, about);
+                    gap(12);
+                }
                 endCard();
                 beginCard("hud");
                 rows(Feature::Window::Hud);

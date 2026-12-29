@@ -2,6 +2,7 @@
 
 #include "Buffer.hpp"
 #include "Config.hpp"
+#include "FrameWindow.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
 
@@ -58,6 +59,25 @@ class $modify(PlayLayer) {
             );
         }
         if (cfg.hudBuffer && cfg.buffer) lines.emplace_back(fmt::format("Buffer {:.0f} ({} moved)", cfg.bufferSize, Buffer::get().moved()), white);
+        if (cfg.hudWindow && !m_isPlatformer) {
+            auto const steps = FrameWindow::get().last();
+            int const frames = steps ? WindowSearch::frames(*steps, cfg.windowFps) : 0;
+            if (!steps) lines.emplace_back("Window -", white);
+            else if (*steps >= WindowSearch::LIMIT) lines.emplace_back(fmt::format("Window {}+ frames", frames), white);
+            else {
+                lines.emplace_back(
+                    fmt::format("Window {} {} ({:.0f} ms)", frames, frames == 1 ? "frame" : "frames", *steps / 0.24f),
+                    frames == 1 ? ccColor3B { 255, 90, 90 } : frames <= 3 ? ccColor3B { 255, 170, 60 } : white
+                );
+            }
+        }
+        if (cfg.hudWindowCount && !m_isPlatformer) {
+            auto const& windows = FrameWindow::get();
+            int const fps = cfg.windowFps;
+            lines.emplace_back(
+                fmt::format("1f: {}  2f: {}  3f: {}  4f: {}", windows.count(1, fps), windows.count(2, fps), windows.count(3, fps), windows.count(4, fps)), white
+            );
+        }
         if (cfg.hudBest && !m_isPlatformer) lines.emplace_back(fmt::format("Best {:.2f}%", session.best), white);
         if (cfg.hudDeath && session.lastDeath >= 0.f) lines.emplace_back(fmt::format("Died at {:.2f}%", session.lastDeath), white);
         if (cfg.hudTime) {

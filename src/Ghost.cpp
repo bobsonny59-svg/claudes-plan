@@ -7,10 +7,70 @@
 #include <Geode/modify/PlayerObject.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/RingObject.hpp>
+#include <limits>
+#include <unordered_map>
 
 using namespace geode::prelude;
 
+// Everything that decides how a player moves. Sprites, particles and trails are left out.
+#define MOVEMENT_FIELDS(X) \
+    X(m_position) X(m_positionX) X(m_positionY) X(m_lastPosition) \
+    X(m_width) X(m_height) X(m_vehicleSize) X(m_playerSpeed) X(m_speedMultiplier) \
+    X(m_isShip) X(m_isBird) X(m_isBall) X(m_isDart) X(m_isRobot) X(m_isSpider) X(m_isSwing) \
+    X(m_isUpsideDown) X(m_isDead) X(m_isOnGround) X(m_isGoingLeft) X(m_isSideways) \
+    X(m_isPlatformer) X(m_isLocked) X(m_controlsDisabled) X(m_inputsLocked) X(m_isOutOfBounds) \
+    X(m_yVelocity) X(m_yVelocityRelated) X(m_yVelocityBeforeSlope) X(m_groundYVelocity) \
+    X(m_fallSpeed) X(m_fallStartY) X(m_yStart) X(m_gravity) X(m_gravityMod) \
+    X(m_accelerationOrSpeed) X(m_snapDistance) X(m_isAccelerating) X(m_isRising) X(m_hasStartedFalling) \
+    X(m_totalTime) X(m_gameModeChangedTime) X(m_lastJumpTime) X(m_lastFlipTime) X(m_lastSpiderFlipTime) \
+    X(m_lastLandTime) X(m_lastMovedTime) X(m_lastPlayerPos) X(m_lastPortalPos) X(m_lastRotation) \
+    X(m_lastGroundedPos) X(m_lastGroundXDeltaTime) X(m_lastActivatedPortal) \
+    X(m_jumpBuffered) X(m_wasJumpBuffered) X(m_wasRobotJump) X(m_stateRingJump) X(m_stateJumpBuffered) \
+    X(m_statePreJump) X(m_touchedRing) X(m_touchedCustomRing) X(m_touchedGravityPortal) X(m_touchedPad) \
+    X(m_brokeBlockSincePress) X(m_ringJumpedSincePress) X(m_usedRingThisStep) X(m_usedRings) \
+    X(m_touchedRings) X(m_holdingButtons) X(m_landedSinceFlip) X(m_fixRobotJump) \
+    X(m_hasEverJumped) X(m_hasEverHitRing) X(m_specialGroundHit) X(m_maybeCanRunIntoBlocks) \
+    X(m_touchingGround) X(m_wasTouchingGround) X(m_wasCollidingTopOrBottom) X(m_maybeIsColliding) \
+    X(m_collidingBetweenSteps) X(m_groundObjectMaterial) X(m_objectSnappedTo) \
+    X(m_lastGroundObject) X(m_preLastGroundObject) X(m_maybeLastGroundObject) X(m_collidedObject) \
+    X(m_collidingWithLeft) X(m_collidingWithRight) \
+    X(m_lastCollisionBottom) X(m_lastCollisionTop) X(m_lastCollisionLeft) X(m_lastCollisionRight) \
+    X(m_prevCollisionBottom) X(m_prevCollisionTop) \
+    X(m_collidedTopMinY) X(m_collidedBottomMaxY) X(m_collidedLeftMaxX) X(m_collidedRightMinX) \
+    X(m_scaleXRelated2) X(m_scaleXRelated3) X(m_scaleXRelated4) X(m_scaleXRelated5) \
+    X(m_isOnSlope) X(m_wasOnSlope) X(m_currentSlope) X(m_currentSlope2) X(m_currentPotentialSlope) \
+    X(m_potentialSlopeMap) X(m_rotateObjectsRelated) X(m_noPotentialSlope) X(m_isCollidingWithSlope) \
+    X(m_collidingWithSlopeId) X(m_slopeStartTime) X(m_slopeEndTime) X(m_slopeAngle) X(m_slopeAngleRadians) \
+    X(m_slopeIsDownhill) X(m_slopeCenterOffset) X(m_slopeRotation) X(m_slopeVelocity) X(m_slopeResnapped) \
+    X(m_slopeSlidingMaybeRotated) X(m_currentSlopeYVelocity) X(m_isCurrentSlopeTop) X(m_slopeSpeedBonus) \
+    X(m_slopeJumpCount) X(m_slopeJumpResetTime) X(m_slideSlopeAngle) X(m_isSliding) X(m_forcedSlopeSlide) \
+    X(m_lastSlopeSnapY) X(m_lastSlopeSnapOffset) X(m_lastSlopeSnapAtFarEdge) X(m_lastSlopeSnapAtNearEdge) \
+    X(m_rotationSpeed) X(m_rotateSpeed) X(m_isRotating) X(m_isBallRotating) X(m_ballSpinning) \
+    X(m_ballRollSpeed) X(m_reverseSync) X(m_reverseSyncStep) X(m_reverseCooldown) X(m_maybeReverseSpeed) \
+    X(m_wasTeleported) X(m_fixGravityBug) X(m_decelerationRamp) X(m_decreaseBoostSlide) X(m_diagonalYStep) \
+    X(m_stateOnGround) X(m_stateBoostX) X(m_stateBoostY) X(m_stateNoWallPush) X(m_stateScale) \
+    X(m_stateNoAutoJump) X(m_stateDartSlide) X(m_stateHitHead) X(m_stateFlipGravity) \
+    X(m_stateForce) X(m_stateForceVector) X(m_affectedByForces) X(m_touchedForceIds) \
+    X(m_platformerXVelocity) X(m_platformXMove) X(m_hasPlatformMomentum) X(m_platformMomentum) \
+    X(m_platformRideTime) X(m_holdingLeft) X(m_holdingRight) X(m_leftPressedFirst) X(m_isOnIce) X(m_isMoving) \
+    X(m_disablePlayerSqueeze) X(m_enable22Changes) X(m_enableImpulseFix) X(m_gv0123)
+
+struct Ghost::Moment {
+    CCPoint position;
+    float rotation;
+    std::vector<CCObject*> touchingRings;
+    // How many orbs, pads and portals the real player had used by then
+    size_t uses;
+    #define DECLARE(field) decltype(PlayerObject::field) field;
+    MOVEMENT_FIELDS(DECLARE)
+    #undef DECLARE
+};
+
 namespace {
+    // The order in which the real player used things, to know what was still unused at a saved moment
+    std::unordered_map<GameObject*, size_t> s_uses;
+    size_t s_useCount = 0;
+
     // The step sizes the game last used for the real player
     struct StepSizes {
         float update = 0.f;
@@ -21,69 +81,15 @@ namespace {
         static void note(float& size, float dt) { size = std::max(dt, size * 0.9f); }
     } s_steps;
 
-    // Everything that decides how a player moves. Sprites, particles and trails are left out.
-    void copyMovement(PlayerObject* to, PlayerObject* from) {
-        to->setPosition(from->getPosition());
-        to->setRotation(from->getRotation());
-
-        #define COPY(field) to->field = from->field
-        COPY(m_position); COPY(m_positionX); COPY(m_positionY); COPY(m_lastPosition);
-        COPY(m_width); COPY(m_height); COPY(m_vehicleSize); COPY(m_playerSpeed); COPY(m_speedMultiplier);
-
-        COPY(m_isShip); COPY(m_isBird); COPY(m_isBall); COPY(m_isDart); COPY(m_isRobot); COPY(m_isSpider); COPY(m_isSwing);
-        COPY(m_isUpsideDown); COPY(m_isDead); COPY(m_isOnGround); COPY(m_isGoingLeft); COPY(m_isSideways);
-        COPY(m_isPlatformer); COPY(m_isLocked); COPY(m_controlsDisabled); COPY(m_inputsLocked); COPY(m_isOutOfBounds);
-
-        COPY(m_yVelocity); COPY(m_yVelocityRelated); COPY(m_yVelocityBeforeSlope); COPY(m_groundYVelocity);
-        COPY(m_fallSpeed); COPY(m_fallStartY); COPY(m_yStart); COPY(m_gravity); COPY(m_gravityMod);
-        COPY(m_accelerationOrSpeed); COPY(m_snapDistance); COPY(m_isAccelerating); COPY(m_isRising); COPY(m_hasStartedFalling);
-        COPY(m_totalTime); COPY(m_gameModeChangedTime); COPY(m_lastJumpTime); COPY(m_lastFlipTime); COPY(m_lastSpiderFlipTime);
-        COPY(m_lastLandTime); COPY(m_lastMovedTime); COPY(m_lastPlayerPos); COPY(m_lastPortalPos); COPY(m_lastRotation);
-        COPY(m_lastGroundedPos); COPY(m_lastGroundXDeltaTime); COPY(m_lastActivatedPortal);
-
-        COPY(m_jumpBuffered); COPY(m_wasJumpBuffered); COPY(m_wasRobotJump); COPY(m_stateRingJump); COPY(m_stateJumpBuffered);
-        COPY(m_statePreJump); COPY(m_touchedRing); COPY(m_touchedCustomRing); COPY(m_touchedGravityPortal); COPY(m_touchedPad);
-        COPY(m_brokeBlockSincePress); COPY(m_ringJumpedSincePress); COPY(m_usedRingThisStep); COPY(m_usedRings);
-        COPY(m_touchedRings); COPY(m_holdingButtons); COPY(m_landedSinceFlip); COPY(m_fixRobotJump);
-        COPY(m_hasEverJumped); COPY(m_hasEverHitRing); COPY(m_specialGroundHit); COPY(m_maybeCanRunIntoBlocks);
-
-        COPY(m_touchingGround); COPY(m_wasTouchingGround); COPY(m_wasCollidingTopOrBottom); COPY(m_maybeIsColliding);
-        COPY(m_collidingBetweenSteps); COPY(m_groundObjectMaterial); COPY(m_objectSnappedTo);
-        COPY(m_lastGroundObject); COPY(m_preLastGroundObject); COPY(m_maybeLastGroundObject); COPY(m_collidedObject);
-        COPY(m_collidingWithLeft); COPY(m_collidingWithRight);
-        COPY(m_lastCollisionBottom); COPY(m_lastCollisionTop); COPY(m_lastCollisionLeft); COPY(m_lastCollisionRight);
-        COPY(m_prevCollisionBottom); COPY(m_prevCollisionTop);
-        COPY(m_collidedTopMinY); COPY(m_collidedBottomMaxY); COPY(m_collidedLeftMaxX); COPY(m_collidedRightMinX);
-        COPY(m_scaleXRelated2); COPY(m_scaleXRelated3); COPY(m_scaleXRelated4); COPY(m_scaleXRelated5);
-
-        COPY(m_isOnSlope); COPY(m_wasOnSlope); COPY(m_currentSlope); COPY(m_currentSlope2); COPY(m_currentPotentialSlope);
-        COPY(m_potentialSlopeMap); COPY(m_rotateObjectsRelated); COPY(m_noPotentialSlope); COPY(m_isCollidingWithSlope);
-        COPY(m_collidingWithSlopeId); COPY(m_slopeStartTime); COPY(m_slopeEndTime); COPY(m_slopeAngle); COPY(m_slopeAngleRadians);
-        COPY(m_slopeIsDownhill); COPY(m_slopeCenterOffset); COPY(m_slopeRotation); COPY(m_slopeVelocity); COPY(m_slopeResnapped);
-        COPY(m_slopeSlidingMaybeRotated); COPY(m_currentSlopeYVelocity); COPY(m_isCurrentSlopeTop); COPY(m_slopeSpeedBonus);
-        COPY(m_slopeJumpCount); COPY(m_slopeJumpResetTime); COPY(m_slideSlopeAngle); COPY(m_isSliding); COPY(m_forcedSlopeSlide);
-        COPY(m_lastSlopeSnapY); COPY(m_lastSlopeSnapOffset); COPY(m_lastSlopeSnapAtFarEdge); COPY(m_lastSlopeSnapAtNearEdge);
-
-        COPY(m_rotationSpeed); COPY(m_rotateSpeed); COPY(m_isRotating); COPY(m_isBallRotating); COPY(m_ballSpinning);
-        COPY(m_ballRollSpeed); COPY(m_reverseSync); COPY(m_reverseSyncStep); COPY(m_reverseCooldown); COPY(m_maybeReverseSpeed);
-        COPY(m_wasTeleported); COPY(m_fixGravityBug); COPY(m_decelerationRamp); COPY(m_decreaseBoostSlide); COPY(m_diagonalYStep);
-
-        COPY(m_stateOnGround); COPY(m_stateBoostX); COPY(m_stateBoostY); COPY(m_stateNoWallPush); COPY(m_stateScale);
-        COPY(m_stateNoAutoJump); COPY(m_stateDartSlide); COPY(m_stateHitHead); COPY(m_stateFlipGravity);
-        COPY(m_stateForce); COPY(m_stateForceVector); COPY(m_affectedByForces); COPY(m_touchedForceIds);
-        COPY(m_platformerXVelocity); COPY(m_platformXMove); COPY(m_hasPlatformMomentum); COPY(m_platformMomentum);
-        COPY(m_platformRideTime); COPY(m_holdingLeft); COPY(m_holdingRight); COPY(m_leftPressedFirst); COPY(m_isOnIce); COPY(m_isMoving);
-        COPY(m_disablePlayerSqueeze); COPY(m_enable22Changes); COPY(m_enableImpulseFix); COPY(m_gv0123);
+    // To or from a player, or a saved moment
+    void copyMovement(auto* to, auto const* from) {
+        #define COPY(field) to->field = from->field;
+        MOVEMENT_FIELDS(COPY)
         #undef COPY
-
-        to->m_touchingRings->removeAllObjects();
-        to->m_touchingRings->addObjectsFromArray(from->m_touchingRings);
-        to->m_isObjectRectDirty = true;
-        to->m_isOrientedBoxDirty = true;
     }
 
     // Switching these swaps sprites and hitboxes, so the game's own functions have to do it
-    bool sameForm(PlayerObject* a, PlayerObject* b) {
+    bool sameForm(auto const* a, auto const* b) {
         return a->m_isShip == b->m_isShip && a->m_isBird == b->m_isBird && a->m_isBall == b->m_isBall
             && a->m_isDart == b->m_isDart && a->m_isRobot == b->m_isRobot && a->m_isSpider == b->m_isSpider
             && a->m_isSwing == b->m_isSwing && a->m_vehicleSize == b->m_vehicleSize;
@@ -154,14 +160,33 @@ struct Ghost::Moving {
 Ghost& Ghost::base() { static Ghost ghost; return ghost; }
 Ghost& Ghost::probe() { static Ghost ghost; return ghost; }
 Ghost& Ghost::checker() { static Ghost ghost; return ghost; }
+Ghost& Ghost::rewinder() { static Ghost ghost; return ghost; }
 
 void Ghost::forgetAll() {
-    for (auto* ghost : { &base(), &probe(), &checker() }) *ghost = Ghost();
+    for (auto* ghost : { &base(), &probe(), &checker(), &rewinder() }) *ghost = Ghost();
     s_steps = {};
+    s_uses.clear();
+    s_useCount = 0;
 }
 
 bool Ghost::canPredict() {
     return s_steps.update > 0.f && s_steps.collide > 0.f && s_steps.rotate > 0.f;
+}
+
+bool Ghost::canPredict(PlayLayer* layer) {
+    auto const p = layer->m_player1;
+    return p && canPredict() && !p->m_isDead && !p->m_isLocked && !p->m_isDashing && !p->m_controlsDisabled
+        && !layer->m_isPlatformer && !layer->m_gameState.m_isDualMode && !layer->m_hasCompletedLevel
+        && !layer->m_levelEndAnimationStarted && !layer->m_isPaused;
+}
+
+void Ghost::noteUse(GameObject* object) { s_uses[object] = s_useCount++; }
+
+bool Ghost::isUsed(EnhancedGameObject* object, bool byOriginal) const {
+    if (m_used.contains(object)) return true;
+    if (!byOriginal) return false;
+    auto const it = s_uses.find(object);
+    return it == s_uses.end() || it->second < m_uses;
 }
 
 void Ghost::hide() {
@@ -186,26 +211,68 @@ bool Ghost::create(PlayLayer* layer) {
     return true;
 }
 
-bool Ghost::copyFrom(PlayLayer* layer, PlayerObject* real) {
-    if (!layer || !real) return false;
-    if (m_layer != layer || !m_player) {
-        *this = Ghost();
-        if (!this->create(layer)) return false;
+bool Ghost::prepare(PlayLayer* layer) {
+    if (m_layer == layer && m_player) return true;
+    *this = Ghost();
+    return this->create(layer);
+}
+
+void Ghost::begin(PlayerObject* real, size_t uses) {
+    for (auto log : { m_player->m_collisionLogTop, m_player->m_collisionLogBottom, m_player->m_collisionLogLeft, m_player->m_collisionLogRight }) {
+        log->removeAllObjects();
     }
+    m_player->m_isObjectRectDirty = true;
+    m_player->m_isOrientedBoxDirty = true;
+    m_real = real;
+    m_state = State::Alive;
+    m_groundTicks = 0;
+    m_used.clear();
+    m_uses = uses;
+}
+
+bool Ghost::copyFrom(PlayLayer* layer, PlayerObject* real) {
+    if (!layer || !real || !this->prepare(layer)) return false;
 
     Moving const moving(this);
     if (!sameForm(m_player, real)) {
         m_player->copyAttributes(real);
         this->hide();
     }
-    for (auto log : { m_player->m_collisionLogTop, m_player->m_collisionLogBottom, m_player->m_collisionLogLeft, m_player->m_collisionLogRight }) {
-        log->removeAllObjects();
-    }
+    m_player->setPosition(real->getPosition());
+    m_player->setRotation(real->getRotation());
     copyMovement(m_player, real);
-    m_real = real;
-    m_state = State::Alive;
-    m_groundTicks = 0;
-    m_used.clear();
+    m_player->m_touchingRings->removeAllObjects();
+    m_player->m_touchingRings->addObjectsFromArray(real->m_touchingRings);
+    this->begin(real, std::numeric_limits<size_t>::max());
+    return true;
+}
+
+std::shared_ptr<Ghost::Moment const> Ghost::save(PlayerObject* real) {
+    auto moment = std::make_shared<Moment>();
+    moment->position = real->getPosition();
+    moment->rotation = real->getRotation();
+    copyMovement(moment.get(), real);
+    for (auto ring : CCArrayExt<CCObject*>(real->m_touchingRings)) moment->touchingRings.push_back(ring);
+    moment->uses = s_useCount;
+    return moment;
+}
+
+bool Ghost::rewindTo(PlayLayer* layer, PlayerObject* real, Moment const& moment) {
+    if (!layer || !real || !this->prepare(layer)) return false;
+
+    Moving const moving(this);
+    if (!sameForm(m_player, &moment)) {
+        // Only the game can change forms, and it needs a player that already has the right one
+        if (!sameForm(real, &moment)) return false;
+        m_player->copyAttributes(real);
+        this->hide();
+    }
+    m_player->setPosition(moment.position);
+    m_player->setRotation(moment.rotation);
+    copyMovement(m_player, &moment);
+    m_player->m_touchingRings->removeAllObjects();
+    for (auto ring : moment.touchingRings) m_player->m_touchingRings->addObject(ring);
+    this->begin(real, moment.uses);
     return true;
 }
 
@@ -214,6 +281,7 @@ void Ghost::copyFrom(Ghost& other) {
     m_real = other.m_real;
     m_state = other.m_state;
     m_used = other.m_used;
+    m_uses = other.m_uses;
 }
 
 void Ghost::press(bool down) {
@@ -332,7 +400,11 @@ class $modify(GJBaseGameLayer) {
 
     bool canBeActivatedByPlayer(PlayerObject* player, EffectGameObject* object) {
         auto ghost = Ghost::current();
-        if (!ghost) return GJBaseGameLayer::canBeActivatedByPlayer(player, object);
+        if (!ghost) {
+            bool const can = GJBaseGameLayer::canBeActivatedByPlayer(player, object);
+            if (can && player == m_player1) Ghost::noteUse(object);
+            return can;
+        }
         if (object->hasBeenActivatedByPlayer(player)) return false;
         ghost->use(object);
         return true;
@@ -420,12 +492,13 @@ class $modify(EnhancedGameObject) {
     void activatedByPlayer(PlayerObject* player) {
         if (auto ghost = Ghost::current()) return ghost->use(this);
         EnhancedGameObject::activatedByPlayer(player);
+        if (auto const layer = PlayLayer::get(); layer && layer->m_player1 == player) Ghost::noteUse(this);
     }
 
     bool hasBeenActivatedByPlayer(PlayerObject* player) {
         auto ghost = Ghost::current();
         if (!ghost) return EnhancedGameObject::hasBeenActivatedByPlayer(player);
-        return ghost->hasUsed(this) || EnhancedGameObject::hasBeenActivatedByPlayer(ghost->original());
+        return ghost->isUsed(this, EnhancedGameObject::hasBeenActivatedByPlayer(ghost->original()));
     }
 };
 

@@ -3,9 +3,26 @@ name: Menu preview
 on:
   workflow_dispatch:
   push:
-    paths: ["src/Ui.*", "src/Config.*", "src/Replay.hpp", "tools/preview/**", ".github/workflows/preview.yml"]
+    paths: ["src/Ui.*", "src/Config.*", "src/Replay.hpp", "src/WindowSearch.hpp", "tools/preview/**", "tools/windowtest/**", ".github/workflows/preview.yml"]
 
 jobs:
+  windows:
+    name: Frame windows (${{ matrix.part }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        part: [1, 2, 3]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The checks happen while compiling, so there is nothing to run afterwards
+      - name: Check the frame window search
+        shell: bash
+        run: |
+          clang++ -std=c++23 -fsyntax-only -fconstexpr-steps=200000000 -DPART=${{ matrix.part }} \
+            -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Isrc tools/windowtest/window.cpp
+
   preview:
     name: Menu preview
     runs-on: windows-latest

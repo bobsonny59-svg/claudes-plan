@@ -40,7 +40,6 @@ private:
     };
     using Clock = std::chrono::steady_clock;
 
-    bool canPredict(PlayLayer* layer) const;
     bool trusted() const { return m_trust >= 0.5f; }
     int search(PlayLayer* layer, bool down);
     // Whether the probe lives if the button changes now, and changes back after `hold` steps

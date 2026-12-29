@@ -1,11 +1,12 @@
 #pragma once
 
+#include <array>
 #include <span>
 #include <string>
 
 // One on/off entry in the menu.
 struct Feature {
-    enum class Window { Player, Buffer, Speed, Level, Visual, Icons, Hud, Settings };
+    enum class Window { Player, Buffer, Speed, Level, Visual, Icons, Frames, Hud, Settings };
 
     char const* id;
     char const* name;
@@ -18,6 +19,9 @@ struct Feature {
 
     explicit operator bool() const { return on; }
 };
+
+// The frame rates that frame windows can be counted in
+inline constexpr std::array WINDOW_FPS { 60, 120, 144, 240 };
 
 struct Config {
     using W = Feature::Window;
@@ -77,6 +81,11 @@ struct Config {
     Feature rainbow2    { "rainbow-2", "Secondary Colour", "Rainbow applies to the secondary colour.", W::Icons, false, true };
     Feature rainbowWave { "rainbow-wave", "Wave Trail", "Rainbow applies to the wave trail.", W::Icons, false, true };
 
+    // Frame windows, which are part of the HUD
+    Feature hudWindow   { "hud-window", "Last Frame Window", "How many frames you had for your last click. With 1 it was frame perfect.", W::Frames };
+    Feature hudWindowCount { "hud-window-count", "Frame Window Counter", "Counts the clicks in this attempt that had a window of 1, 2, 3 or 4 frames.", W::Frames };
+    Feature windowReleases { "window-releases", "Count Letting Go", "Looks at letting go of the button too, as a ship, wave or robot.", W::Frames };
+
     // HUD
     Feature hudCheat    { "hud-cheat", "Cheat Indicator", "Shows when this attempt won't be saved.", W::Hud, false, true };
     Feature hudFps      { "hud-fps", "FPS", "Frames per second.", W::Hud };
@@ -107,6 +116,7 @@ struct Config {
     float rainbowSpeed = 0.25f;
     float hudScale = 0.35f;
     int hudOpacity = 160;
+    int windowFps = 60; // one of WINDOW_FPS
     int hudCorner = 0; // 0 top left, 1 top right, 2 bottom left, 3 bottom right
     std::string hudMessage;
 

@@ -3,6 +3,7 @@
 
 #include "Buffer.hpp"
 #include "Config.hpp"
+#include "FrameWindow.hpp"
 #include "Replay.hpp"
 #include "Session.hpp"
 
@@ -58,11 +59,13 @@ class $modify(GJBaseGameLayer) {
         if (!isPlaying(this)) return GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         auto const layer = static_cast<PlayLayer*>(static_cast<GJBaseGameLayer*>(this));
 
+        FrameWindow::get().beginStep(layer);
         Replay::get().onStep(this, m_gameState.m_currentProgress);
         Buffer::get().beginStep(layer);
         AutoClicker::get().step(layer);
         GJBaseGameLayer::processCommands(dt, isHalfTick, isLastTick);
         Buffer::get().endInputs();
+        FrameWindow::get().endInputs();
     }
 
     void handleButton(bool down, int button, bool isPlayer1) {
@@ -103,15 +106,20 @@ class $modify(PlayerObject) {
         return layer && layer->m_player1 == player;
     }
 
+    static void delivered(PlayerObject* player, bool down) {
+        Buffer::get().delivered(down);
+        FrameWindow::get().delivered(player, down);
+    }
+
     bool pushButton(PlayerButton button) {
         bool const result = PlayerObject::pushButton(button);
-        if (button == PlayerButton::Jump && isPlayer1(this)) Buffer::get().delivered(true);
+        if (button == PlayerButton::Jump && isPlayer1(this)) delivered(this, true);
         return result;
     }
 
     bool releaseButton(PlayerButton button) {
         bool const result = PlayerObject::releaseButton(button);
-        if (button == PlayerButton::Jump && isPlayer1(this)) Buffer::get().delivered(false);
+        if (button == PlayerButton::Jump && isPlayer1(this)) delivered(this, false);
         return result;
     }
 };
@@ -119,6 +127,7 @@ class $modify(PlayerObject) {
 class $modify(PlayLayer) {
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         Buffer::get().onOpen();
+        FrameWindow::get().clear();
         AutoClicker::get() = {};
         return PlayLayer::init(level, dontCreateObjects);
     }
@@ -128,10 +137,12 @@ class $modify(PlayLayer) {
         AutoClicker::get().set(this, false);
         PlayLayer::resetLevel();
         Replay::get().onReset(m_gameState.m_currentProgress);
+        FrameWindow::get().onReset(m_gameState.m_currentProgress, m_checkpointArray && m_checkpointArray->count() > 0);
     }
 
     void onQuit() {
         Buffer::get().onClose();
+        FrameWindow::get().clear();
         PlayLayer::onQuit();
     }
 };

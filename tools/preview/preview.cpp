@@ -94,7 +94,7 @@ int main(int argc, char** argv) {
         { "11-search", P::Player, 1920, 1080, false, false, "wave" }, { "12-player-small-window", P::Player, 1280, 720, true },
         { "13-online", P::Online, 1920, 1080, false }, { "14-online-hosting", P::Online, 1920, 1080, false, false, "", 1 },
         { "15-online-guest-dark", P::Online, 1920, 1080, false, true, "", 2 }, { "16-online-problem", P::Online, 1280, 720, false, false, "", 3 },
-        { "17-online-hosting-small", P::Online, 1280, 720, false, false, "", 1 },
+        { "17-online-hosting-small", P::Online, 1280, 720, false, false, "", 1 }, { "18-hud-frame-windows", P::Hud, 1920, 1080, true },
     };
     bool fixed = true;
 
@@ -112,7 +112,7 @@ int main(int argc, char** argv) {
         ui::refresh();
 
         auto& cfg = Config::get();
-        for (auto f : { &cfg.noclip, &cfg.respawn, &cfg.rainbow, &cfg.speedhack, &cfg.buffer, &cfg.trajectory, &cfg.autoClick }) f->on = shot.options;
+        for (auto f : { &cfg.noclip, &cfg.respawn, &cfg.rainbow, &cfg.speedhack, &cfg.buffer, &cfg.trajectory, &cfg.autoClick, &cfg.hudWindow, &cfg.hudWindowCount }) f->on = shot.options;
         cfg.speed = 0.75f;
         ui::Host host { .inLevel = true, .notSaving = shot.options, .bufferStatus = "Moved 14 of 96 clicks since you opened this level." };
         auto& online = host.online;

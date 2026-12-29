@@ -1,7 +1,9 @@
 #pragma once
 
 #include <Geode/Geode.hpp>
+#include <memory>
 #include <unordered_set>
+#include <vector>
 
 // A hidden copy of the player that runs the game's own physics ahead of time, to
 // answer "what would happen if I clicked now?". Nothing a ghost does may change the
@@ -21,14 +23,24 @@ public:
     static void forgetAll();
     // True once the game's step size has been seen, which the ghosts need
     static bool canPredict();
+    // True if what player 1 is doing right now can be predicted too
+    static bool canPredict(PlayLayer* layer);
+    static bool isFlying(PlayerObject* p) { return p->m_isShip || p->m_isBird || p->m_isDart || p->m_isSwing; }
 
     static Ghost& base();
     static Ghost& probe();
     static Ghost& checker();
+    static Ghost& rewinder();
 
     // Creates the hidden player the first time. False if that isn't possible.
     bool copyFrom(PlayLayer* layer, PlayerObject* real);
     void copyFrom(Ghost& other);
+
+    // Remembers how the player is moving right now, so that a ghost can go back to it later. The
+    // level itself doesn't go back, except for the orbs, pads and portals used since then.
+    struct Moment;
+    static std::shared_ptr<Moment const> save(PlayerObject* real);
+    bool rewindTo(PlayLayer* layer, PlayerObject* real, Moment const& moment);
 
     void press(bool down);
     void step();
@@ -42,7 +54,9 @@ public:
     void die() { if (m_state == State::Alive) m_state = State::Dead; }
     void giveUp() { if (m_state == State::Alive) m_state = State::Unknown; }
     void use(GameObject* object) { m_used.insert(object); }
-    bool hasUsed(GameObject* object) const { return m_used.contains(object); }
+    // Whether an orb, pad or portal is used up, if the real player has or hasn't used it by now
+    bool isUsed(EnhancedGameObject* object, bool byOriginal) const;
+    static void noteUse(GameObject* object);
     PlayerObject* original() const { return m_real; }
 
 private:
@@ -50,6 +64,9 @@ private:
     static inline Ghost* s_current = nullptr;
 
     bool create(PlayLayer* layer);
+    // Creates the hidden player if it isn't there yet
+    bool prepare(PlayLayer* layer);
+    void begin(PlayerObject* real, size_t uses);
     void hide();
 
     PlayLayer* m_layer = nullptr;
@@ -59,4 +76,6 @@ private:
     int m_groundTicks = 0;
     // Orbs, pads and portals this ghost has already used
     std::unordered_set<GameObject*> m_used;
+    // What the real player used after this many others hasn't happened yet for this ghost
+    size_t m_uses = 0;
 };

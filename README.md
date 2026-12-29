@@ -40,7 +40,7 @@ Up to 8 people can edit at once. You see each other's pointers, selections and p
 | Level | Start position switcher, layout mode, mirror portal options, no object glow, instant transitions |
 | Visual | Trajectory, hitboxes, hitbox trail, and switches for shake, particles, trails and flashes |
 | Icons | Unlock all icons, rainbow icon |
-| HUD | FPS, CPS, percentage, noclip accuracy, a frame window counter that shows how exact each click had to be, session time, custom text and more |
+| HUD | FPS, CPS, percentage, noclip accuracy, a frame window counter that shows how exact each click had to be (new in 1.4.0), session time, custom text and more |
 | Replay | Record a run and play it back |
 
 Options that count as cheating have a "cheat" label. Attempts that use one aren't saved, so they can't give you progress you didn't earn.
